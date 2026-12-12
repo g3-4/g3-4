@@ -372,12 +372,24 @@ animation:hwPanelIn .18s ease-out;
 .hw-mini.add:hover{background:#ff8a60}
 .hw-mini.cancel{background:#f6ece3;color:#8d7f84}
 .hw-mini.cancel:hover{background:#efe1d5}
+/* 常驻增加栏：每科作业下方固定一栏，添加完继续留着（显示模式不渲染） */
+.hw-add-bar{border-style:dashed;border-color:#f0dccd;background:#fffdfa;animation:none}
+.hw-add-bar:focus-within{border-style:solid;border-color:#ffc3a4;background:#fff;box-shadow:0 0 0 3px rgba(255,184,148,.13)}
+.hw-add-bar .hw-add-fields{margin-top:6px}
+/* 作业右上的编辑小按钮：点开进入编辑面板，改时长与截止日期，不必删了重来 */
+.hw-edit{border:none;background:transparent;cursor:pointer;color:#cdbcc0;font-size:calc(15px * var(--fs));padding:2px 5px;border-radius:8px;opacity:0;transition:.16s;align-self:center;flex:none;line-height:1}
+.hw-item:hover .hw-edit{opacity:1}
+.hw-edit:hover{background:#fff1e6;color:#dd8a5d}
+.hw-edit-panel{border-style:solid;border-color:#ffd2b8;background:linear-gradient(180deg,#fff8f2,#fffdfb)}
+.hw-edit-panel .hw-add-actions .hw-mini.add{background:#ff9a76}
 .hd-tip{font-size:calc(11.5px * var(--fs));color:#b4a5aa;font-weight:700}
 body.board-display .topbar,
 body.board-display .footbar,
 body.board-display .page-hd,
 body.board-display .hw-tail,
 body.board-display .hw-add-panel,
+body.board-display .hw-add-bar,
+body.board-display .hw-edit,
 body.board-display .hw-del{display:none!important}
 body.board-display .area-leave .card-hd a,
 body.board-display .area-remind .card-hd a{display:none!important}
@@ -1190,7 +1202,7 @@ body.board-display .hw-title-input{background:transparent;padding:2px 0;border:0
 body.board-display .hw-meta{gap:5px}
 body.board-display .hw-chip{background:none;border:0;padding:0;font-size:calc(9.5px * var(--fs))}
 body.board-display .hw-body{gap:0}
-body.board-display .hw-del,body.board-display .hw-tail,body.board-display .hw-add-panel{display:none!important}
+body.board-display .hw-del,body.board-display .hw-tail,body.board-display .hw-add-panel,body.board-display .hw-add-bar,body.board-display .hw-edit{display:none!important}
 body.board-display .area-leave .mini-empty{margin-top:2px}
 body.board-display .area-remind .remind-list{max-height:none;flex:1;min-height:0;overflow-y:auto;margin-top:8px}
 /* 显示模式：每日提醒的截止日期改为跟在正文末尾同行排列，避免大字号下占掉一整列 */
@@ -2126,6 +2138,23 @@ body[data-skin] .hw-add-panel{
   border:1.5px solid var(--sk-accent-soft);
   background:var(--sk-surface);
   box-shadow:var(--sk-shadow);
+}
+body[data-skin] .hw-add-bar{
+  border-color:var(--sk-accent-soft);
+  background:var(--sk-surface);
+}
+body[data-skin] .hw-add-bar:focus-within{
+  border-color:var(--sk-accent);
+}
+body[data-skin] .hw-edit{
+  color:var(--sk-ink-3);
+}
+body[data-skin] .hw-edit:hover{
+  background:var(--sk-surface-2);
+  color:var(--sk-accent);
+}
+body[data-skin] .hw-edit-panel{
+  background:var(--sk-surface);
 }
 body[data-skin] .hw-add-fields label{
   color:var(--sk-ink-3);
@@ -3794,6 +3823,20 @@ function homeworkVisibleOn(h, date){
  return h.date <= date && end >= date;
 }
 var CHANGELOG = [
+{ date:"2026-12-12", ver:"v1.22.5", title:"增量同步（op-log）、作业栏常驻与作业编辑", items:[
+"同步方式改为「增量操作优先，整份兜底」：以前每次同步都把整份数据（约 90KB）传给服务端再整体合并，现在改为只上传「这次改了什么」。`commit()` 会比对改动前后的记录指纹，得出这次新增 / 修改 / 删除了哪些记录，写成 `upsert` / `delete` 操作放进本机队列（存在 localStorage，不进 `store`、不参与同步）；推送时优先调 `push_ops` 只上传这些操作，服务端按 id 合并进现有数据。",
+"服务端新增 `class_ops` 操作表与两个函数：`push_ops(pwd, role, ops)` 负责校验、幂等去重（同 `op_id` 只生效一次）、按 id 合并并递增 `rev`；`pull_ops(since, limit_n)` 按 `seq` 游标取回其他设备的增量。访客仍然只能写请假 / 留言 / 反馈三个集合，其它集合的写操作在服务端被降级为空操作。",
+"拉取也改为增量优先：本机记着已应用到哪个 `seq`，每轮定时同步只要 `pull_ops` 取回新的操作直接应用，不再每 120 秒下载整份 payload。应用操作是幂等的（重复应用同一批结果不变），网络重试、乱序到达都不会产生重复数据。",
+"整份同步始终保留为兜底：首次使用（`opSeq` 为 0）、服务端还没部署新结构（`PGRST202`）、队列积压超过 600 条、以及出现操作日志表达不了的改动（设置项、收藏、应到名单等）时，自动退回原来的整份 `save_state`，不需要用户干预。整份上传成功后会把队列清空并把游标对齐到最新，避免下次重放。",
+"每 30 分钟自动做一次整份对齐：`archive`（每日归档）这类派生数据没有单独的操作形式，靠这次对齐补齐，保证长期只走增量时云端也不会与本机越差越远。",
+"作业区改为常驻输入栏：原右下角的「＋」按钮换成排在每科作业下方的常驻输入栏，加完继续留在原位（可直接接着加下一条），不再需要反复点开；输入框获得焦点时高亮，回车即添加。",
+"显示模式（大屏）完全只读：显示模式下不显示输入栏，作业标题变成纯文本、不能就地编辑，也会隐藏删除与编辑按钮，避免误触改坏内容；卡片视图同样只读。",
+"新增作业编辑按钮：每条作业右侧加「✎」，点开就在该条作业下方展开编辑面板，可改建议时长与截止日期，改完点「保存」即可，不用删掉重加；截止日期可取消勾选表示「不设截止」，且不能早于布置日。",
+"修复「添加 / 编辑后重复弹出一条内容相同的输入栏」：原因是旧逻辑把「当前展开哪一科的输入栏」记在全局变量里，添加成功后没有清空，重绘时又按这个变量渲染了一次面板。现在输入栏是常驻的、不再依赖该变量，添加后只清空输入框并把焦点放回输入框。",
+"作业输入支持草稿：写到一半切到别的页面再回来，标题、时长、截止日期都还在；编辑面板里的改动同理。草稿只存在本机 localStorage（`gaoer3_hw_draft_v1`），不写进 `store`、不同步到云端，换个设备不会看到别人没写完的草稿。添加或保存成功后自动清除对应草稿。",
+"补充：自动云同步开关只影响「自动轮询与自动上传」，不影响操作日志的记录 —— 即便关闭自动同步，期间的本机改动仍会记进队列，之后手动同步或重新开启自动同步时能一次性补传，不会出现「离线期间的编辑永远传不上去」。",
+"**部署提醒**：本次改动了数据库结构（新增 `class_ops` 表与 `push_ops` / `pull_ops` 函数），服务端结构版本由 1.22 升为 **1.23**。请在 Supabase 的 SQL Editor 整段重跑最新的 `supabase-schema.sql`，或在本机双击 `apply-schema.bat`；未部署时网页仍可正常使用，会自动退回整份同步，开发-维护页会显示「服务端需要重新部署」的提示。"
+]},
 { date:"2026-12-12", ver:"v1.22.4", title:"仓库迁移到 g3-4 组织，回声洞显示状态改为本机保存", items:[
 "项目从个人账号 `ahhhhhn0Q932/g3-4` 迁移到组织仓库 `g3-4/g3-4`。GitHub 会自动重定向仓库页面的旧链接，但**不会重定向 GitHub Pages 站点**——旧的 <https://ahhhhhn0Q932.github.io/g3-4/> 已返回 404，新地址为 <https://g3-4.github.io/g3-4/>。",
 "更新项目内硬编码的地址：`GITHUB_URL` 常量、维护页显示的「GitHub 仓库」文案、`auto-save-file.zip` 与 `LOCAL_BACKUP_GUIDE.md` 的链接全部指向新仓库；维护页的 GitHub / Releases 按钮由 `GITHUB_URL` 自动拼出，改一处即全部生效。",
@@ -5025,6 +5068,189 @@ var out = Object.keys(map).map(function(k){ return map[k]; });
 out.sort(function(a, b){ return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0); });
 return out;
 }
+/* ===== 增量操作日志（op-log）：云同步只上传「这次改了什么」 ===== 
+   以前每次同步都把整份 store（约 90KB+）推给 Supabase，代价是：
+     1) 上传体积大、请求慢，网络一抖就整份失败；
+     2) 服务端只能靠「合并」猜意图，容易出现整份覆盖类的事故。
+   现在记录型集合（作业/生日/请假/留言……）的增删改改走操作日志：
+     1) commit() 是本机唯一落盘入口，在这里用「记录指纹」比对上一次状态，
+        得出这次新增/修改/删除了哪些记录，生成 upsert / delete 操作；
+     2) 操作先存本机队列（localStorage，不进 store、不参与同步）；
+     3) 云同步优先 push_ops 只上传这些操作，失败或积压过多再退回整份 save_state；
+     4) 拉取时先 pull_ops 取增量；遇到 baseline 标记或积压超过上限再整份拉取。
+   关键：整份 save_state 始终保留为兜底 —— 队列丢了、顺序乱了、服务端没升级，
+   都还能退回原来的整份合并，不会因此丢数据。 */
+var OPS_OUT_KEY = "gaoer3_ops_out_v1";   /* 待上传的操作队列 */
+var OPS_SEQ_KEY = "gaoer3_ops_seq_v1";   /* 本机已应用到的服务端 seq */
+var OPS_MAX_BATCH = 200;                   /* 单批条数（服务端硬上限 300） */
+var OPS_MAX_QUEUE = 600;                    /* 队列积压超过就放弃增量，走整份 */
+var opQueue = [];
+var opSeq = 0;
+var opDedupe = {};
+var opNeedFull = false;   /* 出现 op 表达不了的改动（settings 等）时为真 */
+var opSigPrev = null;     /* 上一次 commit 时的记录指纹 */
+var opSigNonRec = "";     /* 非记录型字段（settings/favorites/expected）的签名 */
+var OPS_FULL_KEY = "gaoer3_ops_full_v1";   /* 上次整份上传时间 */
+var OPS_FULL_EVERY = 1800000;               /* 每 30 分钟整份对齐一次，把 archive 等派生数据补齐 */
+var opFullAt = 0;
+function opNewId(){ return "op_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8); }
+function readOpsQueue(){
+  try{
+    var raw = JSON.parse(window.localStorage.getItem(OPS_OUT_KEY) || "[]");
+    opQueue = Array.isArray(raw) ? raw : [];
+  }catch(e){ opQueue = []; }
+  try{ opSeq = Number(window.localStorage.getItem(OPS_SEQ_KEY) || 0) || 0; }catch(e){ opSeq = 0; }
+  try{ opFullAt = Number(window.localStorage.getItem(OPS_FULL_KEY) || 0) || 0; }catch(e){ opFullAt = 0; }
+  opDedupe = {};
+  opQueue.forEach(function(o){ if(o && o.id) opDedupe[o.id] = 1; });
+  opNeedFull = false;
+  return opQueue.length;
+}
+function saveOpsQueue(){
+  try{
+    if(!opQueue.length) window.localStorage.removeItem(OPS_OUT_KEY);
+    else window.localStorage.setItem(OPS_OUT_KEY, JSON.stringify(opQueue));
+    window.localStorage.setItem(OPS_SEQ_KEY, String(opSeq || 0));
+    window.localStorage.setItem(OPS_FULL_KEY, String(opFullAt || 0));
+  }catch(e){}
+}
+function pushOp(op){
+  if(!op || !op.id || !op.coll) return false;
+  if(opDedupe[op.id]) return false;
+  opDedupe[op.id] = 1;
+  opQueue.push(op);
+  return true;
+}
+/* 单条记录的指纹：内容变了指纹就变，用来判断「这条到底改没改」 */
+function opRecHash(it){
+  var body;
+  try{ body = JSON.stringify(it); }catch(e){ return "x"; }
+  var h = 0;
+  for(var i = 0; i < body.length; i++) h = (h * 31 + body.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36) + "_" + body.length.toString(36);
+}
+function opStoreSig(st){
+  var out = {};
+  AUDIT_KINDS.forEach(function(k){
+    var arr = (st && Array.isArray(st[k])) ? st[k] : [];
+    var m = {};
+    arr.forEach(function(x){ if(x && x.id) m[x.id] = opRecHash(x); });
+    out[k] = m;
+  });
+  return out;
+}
+/* 非记录型字段没有 op 形式，只能整份上传：用轻量签名判断它们变没变。
+   注意 archive 是派生数据（每次 commit 都会重建当天快照），不能纳入这里，
+   否则每次改动都会因为归档变化而被迫走整份上传，增量就永远用不上。
+   archive 靠「周期性整份对齐」保底同步。 */
+function opNonRecSig(st){
+  if(!st || typeof st !== "object") return "";
+  var set = (st.settings && typeof st.settings === "object") ? st.settings : {};
+  var sk = {};
+  Object.keys(set).forEach(function(k){ if(k !== "adminPassword" && k !== "display") sk[k] = set[k]; });
+  var body;
+  try{ body = JSON.stringify([sk, st.favorites || [], st.expected || {}]); }catch(e){ return ""; }
+  var h = 0;
+  for(var i = 0; i < body.length; i++) h = (h * 31 + body.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36) + "_" + body.length.toString(36);
+}
+/* 比对前后指纹 → 生成操作。返回生成的条数。 */
+function opsFromSig(prevSig, prevNonRec, st){
+  if(!prevSig) return 0;
+  var nowSig = opStoreSig(st);
+  var at = Date.now();
+  var made = 0;
+  AUDIT_KINDS.forEach(function(k){
+    var a = prevSig[k] || {}, b = nowSig[k] || {};
+    var byId = {};
+    var arr = Array.isArray(st && st[k]) ? st[k] : [];
+    arr.forEach(function(x){ if(x && x.id) byId[x.id] = x; });
+    Object.keys(b).forEach(function(id){
+      if(a[id] === b[id]) return;   /* 指纹一致：这条没动 */
+      if(pushOp({ id: opNewId(), kind: "upsert", coll: k, rec_id: id, at: at, data: byId[id] })) made++;
+    });
+    Object.keys(a).forEach(function(id){
+      if(b[id] !== undefined) return;
+      if(pushOp({ id: opNewId(), kind: "delete", coll: k, rec_id: id, at: at, data: null })) made++;
+    });
+  });
+  if(opNonRecSig(st) !== prevNonRec) opNeedFull = true;
+  return made;
+}
+/* 上传队列：成功返回 rev，失败抛出（由调用方决定是否退回整份上传） */
+function pushOpsBatch(role, pwd){
+  if(!opQueue.length) return Promise.resolve(null);
+  var batch = opQueue.slice(0, OPS_MAX_BATCH);
+  return cloudRpc("push_ops", {
+    pwd: role === "admin" ? pwd : null,
+    role: role,
+    ops: batch
+  }).then(function(res){
+    if(!res || !res.applied && res.applied !== 0) throw new Error("push_ops 无返回");
+    var done = {};
+    batch.forEach(function(o){ done[o.id] = 1; });
+    opQueue = opQueue.filter(function(o){ return !done[o.id]; });
+    var head = Number(res.seq) || 0;
+    if(head > opSeq) opSeq = head;
+    saveOpsQueue();
+    return { rev: Number(res.rev) || 0, seq: head, applied: Number(res.applied) || 0, left: opQueue.length };
+  });
+}
+/* 拉取增量：返回 {kind:"ops"|"baseline"|"gap"|"none", ops:[...], head:N} */
+function pullOpsBatch(){
+  return cloudRpc("pull_ops", { since: opSeq, limit_n: 300 }).then(function(res){
+    if(!res || typeof res !== "object") return { kind: "none", ops: [], head: opSeq };
+    var head = Number(res.head) || 0;
+    var list = Array.isArray(res.ops) ? res.ops : [];
+    if(!list.length){
+      if(head > opSeq){ opSeq = head; saveOpsQueue(); }
+      return { kind: "none", ops: [], head: head };
+    }
+    /* 积压太多说明本机落后太久，用整份数据对齐更省事也更稳 */
+    if(head - opSeq > 300) return { kind: "gap", ops: [], head: head };
+    var hasBaseline = list.some(function(o){ return o && o.kind === "baseline"; });
+    if(hasBaseline) return { kind: "baseline", ops: [], head: head };
+    return { kind: "ops", ops: list, head: head };
+  });
+}
+/* 把一批操作应用到本机 store（幂等：重复应用同一批结果不变） */
+function applyOpsToStore(list){
+  if(!Array.isArray(list) || !list.length) return 0;
+  var n = 0;
+  list.forEach(function(o){
+    if(!o) return;
+    var coll = String(o.coll || "");
+    var rid = String(o.rec_id || "");
+    if(o.kind === "upsert" && coll && o.data && typeof o.data === "object"){
+      if(AUDIT_KINDS.indexOf(coll) < 0) return;
+      var one = o.data;
+      if(!one.id) one.id = rid;
+      if(!one.id) return;
+      var cur = Array.isArray(store[coll]) ? store[coll] : [];
+      store[coll] = mergeRecordList(cur, [one]);
+      var tombs = tombMap(coll);
+      var t = Number(tombs[String(one.id)]) || 0;
+      var stamp = Number(one.updatedAt) || Number(one.createdAt) || Number(one.created) || 0;
+      if(t && stamp > t) delete tombs[String(one.id)];   /* 删除后又被编辑：撤销墓碑 */
+      n++;
+    } else if(o.kind === "delete" && coll && rid){
+      if(AUDIT_KINDS.indexOf(coll) < 0) return;
+      var at = Number(o.at) || Date.now();
+      var tm = tombMap(coll);
+      if(!tm[rid] || at > tm[rid]) tm[rid] = at;
+      if(Array.isArray(store[coll])) store[coll] = applyTombstones(store[coll], tm);
+      n++;
+    } else if(o.kind === "set" && coll === "settings" && o.data && typeof o.data === "object"){
+      var patch = JSON.parse(JSON.stringify(o.data));
+      delete patch.adminPassword;
+      if(!store.settings) store.settings = {};
+      store.settings = Object.assign({}, store.settings, patch);
+      n++;
+    }
+  });
+  return n;
+}
+
 /* ===== 云端数据异常保护：应用前校验 + 本机可回滚快照 ===== */
 var CLOUD_ROLLBACK_KEY = "gaoer3_cloud_rollback_v1";
 var CLOUD_ROLLBACK_MAX = 3;
@@ -5320,6 +5546,8 @@ return { rev: rev, empty: true };
 }
 if(rev <= cloudRev) return { rev: rev, empty: false, skipped: true };
 cloudApplyPayload(payload, rev);
+/* 整份数据已经包含全部操作，把本机 opSeq 抬到服务端最新，避免下次重放 */
+syncOpSeq();
 return { rev: rev, empty: false };
 }).catch(function(e){
 cloudPulling = false;
@@ -5327,6 +5555,19 @@ cloudNoteFail(e);
 cloudGateFail();
 return null;
 });
+}
+/* 决定这次上传走「增量操作」还是「整份保存」 */
+function opPushPlan(){
+  /* 每 30 分钟整份对齐一次：把 archive 以及任何 op 表达不了的派生数据补齐，
+     这样即使长期只走增量，云端也不会和本机越差越远。 */
+  if(opSeq > 0 && (Date.now() - opFullAt) > OPS_FULL_EVERY) return "full";
+  /* 队列空且不需要整份 → 什么都不用传 */
+  if(!opQueue.length && !opNeedFull) return "none";
+  /* 队列积压太多，说明离线太久或长期失败，整份更省事 */
+  if(opQueue.length > OPS_MAX_QUEUE) return "full";
+  /* settings / favorites / expected / archive 等没有 op 形式，只能整份 */
+  if(opNeedFull) return "full";
+  return "ops";
 }
 function cloudPush(showError){
 if(!CLOUD_ON || !currentRole) return Promise.resolve(false);
@@ -5344,6 +5585,48 @@ return Promise.resolve(false);
 }
 var role = currentRole;
 var pwd = cloudPwd;
+/* 增量优先：只上传这次改了什么，失败再退回整份保存（整份始终是兜底） */
+var plan = opPushPlan();
+if(plan === "none"){ cloudDirty = false; return Promise.resolve(true); }
+if(plan === "ops"){
+  cloudBusy = true;
+  cloudDirty = false;
+  return pushOpsBatch(role, pwd).then(function(info){
+    if(!info){
+      cloudBusy = false;
+      opNeedFull = true;
+      return cloudPush(showError);
+    }
+    cloudNoteOk();
+    cloudGateOk();
+    markCloudSync();
+    if(info.rev) cloudRev = Math.max(cloudRev, info.rev);
+    var stillLeft = opQueue.length > 0 || opNeedFull;
+    cloudBusy = false;
+    /* 还有积压就接着推；否则按需拉一次增量把其他设备的改动补齐 */
+    if(stillLeft){ cloudDirty = true; scheduleCloudPush(); }
+    else pullOpsSoon();
+    return true;
+  }).catch(function(e){
+    cloudBusy = false;
+    /* push_ops 不可用（服务端没升级 / 结构版本旧的 404）→ 整份保存兜底 */
+    var raw = String((e && e.message) || e);
+    if(/PGRST20[25]|Could not find|does not exist/i.test(raw)){
+      opNeedFull = true;
+      return cloudPush(showError);
+    }
+    cloudDirty = true;
+    cloudNoteFail(e);
+    cloudGateFail();
+    if(showError){
+      var hint0 = (cloudErrKind === "net") ? "网络不稳定，已保存在本机，稍后自动重试" : "数据已保存在本机";
+      toast("云端保存失败：" + hint0, "☁️");
+    }
+    var wait0 = Math.max(6000, cloudNextAllowed - Date.now());
+    setTimeout(function(){ if(cloudDirty && !cloudBusy) cloudPush(false); }, wait0);
+    return false;
+  });
+}
 var data;
 try { data = JSON.parse(JSON.stringify(store)); } catch(e){ return Promise.resolve(false); }
 if(data.settings) delete data.settings.adminPassword;
@@ -5367,6 +5650,12 @@ cloudBusy = false;
 cloudNoteOk();
 cloudGateOk();
 markCloudSync();
+/* 整份保存已经把本机状态完整送上去了，之前积压的操作就没必要再补传 */
+opQueue = [];
+opDedupe = {};
+opNeedFull = false;
+opFullAt = Date.now();
+saveOpsQueue();
 if(res && res.rev) cloudRev = Math.max(cloudRev, Number(res.rev) || 0);
 var applied = false;
 if(res && res.payload && !cloudDirty) applied = cloudApplyPayload(res.payload, res.rev);
@@ -5374,6 +5663,8 @@ if(!applied){
 cloudSnapLeaves = leavesNow;
 cloudSnapMessages = messagesNow;
 }
+/* 整份已把本机状态完整送出，服务端也写了一条 baseline；抬高 opSeq 让下次增量从这里开始 */
+syncOpSeq();
 if(cloudDirty) scheduleCloudPush();
 return true;
 }).catch(function(e){
@@ -5402,8 +5693,78 @@ cloudPush(false);
 }, 800);
 }
 var cloudAutoTimer = null;
+var opPullTimer = null;
+/* 把一批服务端操作应用到本机，成功后落盘并重绘 */
+function applyOpBatch(r){
+  if(!r || r.kind !== "ops" || !Array.isArray(r.ops)) return 0;
+  var prev = null;
+  try{ prev = JSON.parse(JSON.stringify(store)); }catch(e){ prev = null; }
+  var n = applyOpsToStore(r.ops);
+  if(r.head && r.head > opSeq){ opSeq = r.head; }
+  saveOpsQueue();
+  if(!n) return 0;
+  var prevPwd = store.settings && store.settings.adminPassword;
+  cloudSuppress = true;
+  store = normalize(store);
+  cloudSuppress = false;
+  if(prevPwd && store.settings) store.settings.adminPassword = prevPwd;
+  if(prev) logSyncDiff(prev, store, "云端增量 " + n + " 条");
+  saveStore();
+  renderPage();
+  return n;
+}
+/* 上传成功后顺手拉一次增量，把其他设备的改动补上（不影响主轮询节奏） */
+function pullOpsSoon(){
+  if(!CLOUD_ON || !currentRole || !cloudAutoOn() || !opSeq) return;
+  if(opPullTimer) clearTimeout(opPullTimer);
+  opPullTimer = setTimeout(function(){
+    opPullTimer = null;
+    if(!currentRole || syncBusy || syncDialogVisible() || cloudBusy || cloudDirty) return;
+    pullOpsBatch().then(function(r){
+      if(!r) return;
+      if(r.kind === "ops"){ applyOpBatch(r); return; }
+      if(r.head && r.head > opSeq){ opSeq = r.head; saveOpsQueue(); }
+      /* baseline / gap → 下一轮自动轮询会走整份拉取 */
+    }).catch(function(e){
+      /* 服务端没升级或没有 op 表：保持静默，退回整份轮询 */
+    });
+  }, 1200);
+}
 function autoCloudTick(){
   if(!cloudAutoOn() || !currentRole || document.hidden || syncBusy || syncDialogVisible()) return;
+  /* 增量优先：opSeq > 0 说明本机已和服务端对齐过，先只取「新的操作」，
+     这样可以省掉每轮 90KB 的整份 payload 下载。strategy=cloud 时仍走整份。 */
+  if(opSeq > 0 && syncPrefs.strategy !== "cloud" && !cloudDirty){
+    pullOpsBatch().then(function(r){
+      if(!r || !currentRole || syncBusy || syncDialogVisible()) return;
+      if(r.kind === "ops"){ applyOpBatch(r); return; }
+      if(r.kind === "none"){ if(r.head && r.head > opSeq){ opSeq = r.head; saveOpsQueue(); } return; }
+      /* baseline / gap：说明需要整份对齐，走原来的整份拉取 */
+      cloudPull(false).then(function(){ syncOpSeq(); });
+    }).catch(function(e){
+      var raw = String((e && e.message) || e);
+      if(/PGRST20[25]|Could not find|does not exist/i.test(raw)){
+        /* 服务端还没部署 op-log：退回整份轮询，不影响使用 */
+        autoCloudTickFull();
+        return;
+      }
+      cloudNoteFail(e);
+      cloudGateFail();
+    });
+    return;
+  }
+  autoCloudTickFull();
+}
+/* 把本机 opSeq 对齐到服务端当前最大 seq（整份拉取后调用） */
+function syncOpSeq(){
+  if(!CLOUD_ON) return;
+  pullOpsBatch().then(function(r){
+    if(!r) return;
+    if(r.head && r.head > opSeq){ opSeq = r.head; saveOpsQueue(); }
+  }).catch(function(){});
+}
+/* 原来的整份轮询（服务端未部署 op-log 时的兜底路径） */
+function autoCloudTickFull(){
   cloudFetchState().then(function(r){
     if(!r || !currentRole || syncBusy || syncDialogVisible()) return;
     var localAt = Number(syncMeta.localAt || 0);
@@ -5452,6 +5813,7 @@ window.addEventListener("online", function(){
 if(currentRole) autoCloudTick();
 });
 window.addEventListener("pagehide", function(){
+try { if(typeof captureHwDrafts === "function") captureHwDrafts(); } catch(e){}
 if(currentRole && cloudDirty && cloudAutoOn()) cloudPush(false);
 });
 }
@@ -5461,7 +5823,7 @@ if(currentRole && cloudDirty && cloudAutoOn()) cloudPush(false);
    不一致才提示「服务端需要重新部署」，避免改完却以为没生效。
    注意：网络不通（DNS 污染、加速器、离线）不能当成「服务端落后」，
    所以用 schemaState 区分四种情况，只有拿到明确答复才判定落后。 */
-var SCHEMA_WANT = "1.22";
+var SCHEMA_WANT = "1.23";
 var schemaServer = "";      /* 服务端上报的结构版本 */
 var schemaState = "idle";   /* idle | ok | stale | missing | neterr */
 var schemaChecked = false;
@@ -6392,6 +6754,18 @@ function commit(reason){
   /* 首次 commit 没有基准，不记录（避免把整份数据当成“新增”） */
   if(commitDigest) logSyncDiff(commitDigest, nowDigest, reason || "本机改动");
   commitDigest = nowDigest;
+  /* 增量同步：把这次改动整理成 upsert / delete 操作放进本机队列。
+     注意这里不看「自动云同步」开关 —— 关闭自动同步只是不自动轮询，
+     改动仍要记进队列，否则之后手动同步或重新开启自动同步时，
+     这段时间的编辑就永远传不上去了。队列超限时上传会自动退回整份。 */
+  try{
+    if(CLOUD_ON){
+      opsFromSig(opSigPrev, opSigNonRec, store);
+      opSigPrev = opStoreSig(store);
+      opSigNonRec = opNonRecSig(store);
+      saveOpsQueue();
+    }
+  }catch(e){}
   return saveStore();
 }
 /* ================= 顶部 ================= */
@@ -7012,6 +7386,8 @@ var boardDisplay = false;
 var boardHwLayout = "list";
 var calCursor = null;
 var hwAddSubject = "";
+/* 正在编辑的作业 id（点 ✎ 展开时长/截止日期编辑面板）；空串表示没有展开 */
+var hwEditId = "";
 var CAL_WEEK = ["日","一","二","三","四","五","六"];
 function boardViewDate(){ return boardDate || todayStr(); }
 /* 某天是否有任何记录，用于月历上的小圆点 */
@@ -7136,22 +7512,47 @@ return '<div class="hw-item" style="--c:'+color+'">'
 +   (hw.note ? '<div class="hw-note">'+esc(hw.note)+'</div>' : '')
 + '</div>'
 + (meta ? '<div class="hw-meta">'+meta+'</div>' : '')
++ (opts.editable ? '<button class="hw-edit" data-act="hwEditOpen" data-id="'+esc(hw.id)+'" title="改时长与截止日期" aria-label="编辑作业">✎</button>' : '')
 + (opts.editable ? '<button class="hw-del" data-act="delHw" data-id="'+esc(hw.id)+'" title="删除">✕</button>' : '')
 + '</div>';
 }
-/* 添加面板：默认日期为今天，勾选后才启用日期选择 */
-function hwAddPanelHtml(sub){
+/* 常驻增加栏：每科作业下方固定一条输入栏，添加完继续留着，不折叠、不重复弹出
+   草稿只在本机有效：切页/刷新回来，未提交的内容会填回输入框 */
+function hwAddBarHtml(sub){
 var t = todayStr();
-return '<div class="hw-add-panel" data-sub="'+esc(sub)+'">'
-+ '<input type="text" class="hw-add-title" id="hwAddTitle" maxlength="200" placeholder="写'+esc(sub)+'作业内容，回车添加">'
+var d = (hwDraftAdd && hwDraftAdd.sub === sub) ? hwDraftAdd : null;
+var minVal = d && d.min ? esc(d.min) : "";
+var dueChk = !!(d && d.dueChk);
+var dueVal = d && d.due ? esc(d.due) : t;
+return '<div class="hw-add-panel hw-add-bar" data-sub="'+esc(sub)+'">'
++ '<input type="text" class="hw-add-title" id="hwAddTitle" maxlength="200" placeholder="写'+esc(sub)+'作业内容，回车添加" value="'+(d ? esc(d.title) : "")+'">'
 + '<div class="hw-add-fields">'
-+   '<label>建议时长 <input type="number" id="hwAddMin" min="1" max="600" step="5" placeholder="30"> 分钟</label>'
-+   '<label><input type="checkbox" id="hwAddDueChk"> 截止日期'+(homeworkMode()==="submit"?'（提交日为次日）':'')+'</label>'
-+   '<input type="date" id="hwAddDue" value="'+t+'" min="'+t+'" disabled>'
++   '<label>建议时长 <input type="number" id="hwAddMin" min="1" max="600" step="5" placeholder="30" value="'+minVal+'"> 分钟</label>'
++   '<label><input type="checkbox" id="hwAddDueChk"'+(dueChk ? " checked" : "")+'> 截止日期'+(homeworkMode()==="submit"?'（提交日为次日）':'')+'</label>'
++   '<input type="date" id="hwAddDue" value="'+dueVal+'" min="'+t+'"'+(dueChk ? "" : " disabled")+'>'
 + '</div>'
 + '<div class="hw-add-actions">'
-+   '<button class="hw-mini cancel" data-act="hwAddCancel">取消</button>'
 +   '<button class="hw-mini add" data-act="hwAddSave">添加</button>'
++ '</div>'
++ '</div>';
+}
+/* 编辑面板：点作业右上角的 ✎ 展开，只改时长和截止日期，标题保持就地编辑 */
+function hwEditPanelHtml(hw){
+var dl = hwDeadlineOf(hw) || hw.date || "";
+var submit = homeworkMode() === "submit";
+var d = (hwDraftEdit && hwDraftEdit.id === hw.id) ? hwDraftEdit : null;
+var minVal = d ? esc(d.min) : (hw.minutes ? esc(hw.minutes) : "");
+var dueChk = d ? !!d.dueChk : !!(hw.due && hw.due !== hw.date);
+var dueVal = d && d.due ? esc(d.due) : esc(dl);
+return '<div class="hw-add-panel hw-edit-panel" data-edit="'+esc(hw.id)+'">'
++ '<div class="hw-add-fields">'
++   '<label>建议时长 <input type="number" id="hwEditMin" min="1" max="600" step="5" value="'+minVal+'" placeholder="30"> 分钟</label>'
++   '<label><input type="checkbox" id="hwEditDueChk"'+(dueChk ? " checked" : "")+'> 截止日期'+(submit?'（提交日为次日）':'')+'</label>'
++   '<input type="date" id="hwEditDue" value="'+dueVal+'"'+(dueChk ? "" : " disabled")+'>'
++ '</div>'
++ '<div class="hw-add-actions">'
++   '<button class="hw-mini cancel" data-act="hwEditCancel">取消</button>'
++   '<button class="hw-mini add" data-act="hwEditSave" data-id="'+esc(hw.id)+'">保存</button>'
 + '</div>'
 + '</div>';
 }
@@ -7160,7 +7561,8 @@ return '<div class="subj-chip">'+esc(boardDisplay ? subjectShort(sub) : sub)+'</
 }
 function renderHwArea(){
 var today = todayStr();
-var editable = canEdit("homework");
+/* 显示模式只读：总览的列表视图也不允许编辑，改作业请退出显示模式 */
+var editable = canEdit("homework") && !boardDisplay;
 /* 作业显示区间与模式无关：从布置当天一直显示到截止日当天（提交日不参与显示判断） */
 var arr = store.homeworks.filter(function(h){ return homeworkVisibleOn(h, today); });
 /* 只按录入先后排：新的排在下面，像一条随手记的清单 */
@@ -7183,14 +7585,13 @@ var color = subjectColor(sub);
 var block = '<div class="subj-group" style="--c:'+color+'">'
 + subjChipHtml(sub)
 + '<div class="subj-main">';
-list.forEach(function(hw){ block += hwItemHtml(hw, { editable:editable }); });
-if(editable && hwAddSubject === sub){
-block += hwAddPanelHtml(sub);
-} else if(editable){
-block += '<div class="hw-tail">'
-+ '<button class="hw-add-btn" data-act="hwAddOpen" data-sub="'+esc(sub)+'" title="添加'+esc(sub)+'作业" aria-label="添加'+esc(sub)+'作业">＋</button>'
-+ '</div>';
-}
+list.forEach(function(hw){
+block += hwItemHtml(hw, { editable:editable });
+/* 点 ✎ 后在该条作业下方展开编辑面板 */
+if(editable && hwEditId && hwEditId === hw.id) block += hwEditPanelHtml(hw);
+});
+/* 常驻增加栏：始终排在本科作业下方，添加完继续留着（显示模式下整块隐藏） */
+if(editable) block += hwAddBarHtml(sub);
 block += '</div></div>';
 blocks.push(block); counts.push(list.length);
 });
@@ -7198,11 +7599,10 @@ if(!boardDisplay) return blocks.join("");
 if(!blocks.length) return "";
 return blocks.join("");
 }
-/* 显示模式的科目卡片视图：两列网格，边栏与字号保持不变 */
+/* 显示模式的科目卡片视图：两列网格，边栏与字号保持不变；显示模式下作业只读，不提供任何编辑入口 */
 function renderHwCards(dateStr){
 var today = todayStr();
 var vd = dateStr || today;
-var editable = canEdit("homework") && vd === today;
 var arr = store.homeworks.filter(function(h){ return homeworkVisibleOn(h, vd); }).sort(function(a,b){ return (a.created||0) - (b.created||0); });
 var groups = {}, order = [];
 arr.forEach(function(h){
@@ -7219,7 +7619,7 @@ html += '<section class="hw-card" style="--c:'+subjectColor(sub)+'">'
 + '<div class="hw-card-hd"><span class="hw-card-sub">'+esc(subjectShort(sub))+'</span>'
 + '<span class="hw-card-cnt">'+list.length+' 项作业</span></div>'
 + '<div class="hw-card-body">';
-list.forEach(function(hw){ html += hwItemHtml(hw, { editable:editable }); });
+list.forEach(function(hw){ html += hwItemHtml(hw, { editable:false }); });
 html += '</div></section>';
 });
 if(html === '<div class="hw-card-grid">') return '<div class="empty"><span class="big">📚</span>'+(vd === today ? "今天没有作业" : "这天没有作业")+'</div>';
@@ -7334,7 +7734,7 @@ var headHtml = '<div class="page-hd">'
 + '<button class="btn display-mode-btn" data-act="toggleBoardDisplay">🖥 显示模式</button>'
 + (isToday
 ? (canHw
-? '<span class="hd-tip">点作业文字直接改 · 点 ＋ 添加作业</span>'
+? '<span class="hd-tip">点作业文字直接改 · 点 ✎ 改时长与截止 · 下方输入栏添加作业</span>'
 : '<span class="hd-tip">'+esc(roleLabel())+'模式 · 作业只读</span>')
 : '<button class="btn ghost tiny" data-act="boardToday">← 回到今天</button>')
 + '</div>';
@@ -9056,7 +9456,7 @@ draftFields = null;
 skipDraft = false;
 if(r !== "board"){ boardDisplay = false; boardHwLayout = "list"; }
 /* 从导航栏进入总览时回到今天，避免停留在上次回看的日期 */
-if(r === "board"){ boardDate = ""; calCursor = null; hwAddSubject = ""; }
+if(r === "board"){ boardDate = ""; calCursor = null; hwAddSubject = ""; hwEditId = ""; }
 currentRoute = r;
 try {
 if(String(window.location.hash || "") !== "#/" + r){
@@ -9067,6 +9467,57 @@ renderPage();
 }
 var draftFields = null;
 var skipDraft = false;
+/* 作业增加栏 / 编辑面板的草稿：只写本机 localStorage，不参与云同步，也不进 store
+   切界面、刷新、关掉浏览器再回来，写到一半的内容都还在 */
+var HW_DRAFT_KEY = "gaoer3_hw_draft_v1";
+var hwDraftAdd = null;   /* { sub, title, min, dueChk, due } */
+var hwDraftEdit = null;  /* { id, min, dueChk, due } */
+function readHwDrafts(){
+try {
+var raw = window.localStorage.getItem(HW_DRAFT_KEY);
+var o = raw ? JSON.parse(raw) : null;
+if(o && typeof o === "object"){
+hwDraftAdd = o.add && typeof o.add === "object" ? o.add : null;
+hwDraftEdit = o.edit && typeof o.edit === "object" ? o.edit : null;
+}
+} catch(e){ /* 存储不可用时当作没有草稿 */ }
+}
+function saveHwDrafts(){
+try {
+if(!hwDraftAdd && !hwDraftEdit){ window.localStorage.removeItem(HW_DRAFT_KEY); return; }
+window.localStorage.setItem(HW_DRAFT_KEY, JSON.stringify({ add: hwDraftAdd, edit: hwDraftEdit }));
+} catch(e){ /* 存不下就算了，不影响正常使用 */ }
+}
+/* 把当前 DOM 里正在编辑的内容收进草稿（切页 / 关闭前调用） */
+function captureHwDrafts(){
+var panel = document.querySelector("#hwArea .hw-add-bar");
+if(panel){
+var t = $("hwAddTitle"), m = $("hwAddMin"), c = $("hwAddDueChk"), d = $("hwAddDue");
+var any = (t && String(t.value || "").trim() !== "") || (m && String(m.value || "").trim() !== "") || (c && c.checked);
+if(any){
+hwDraftAdd = {
+sub: panel.getAttribute("data-sub") || "",
+title: t ? String(t.value || "") : "",
+min: m ? String(m.value || "") : "",
+dueChk: !!(c && c.checked),
+due: d ? String(d.value || "") : ""
+};
+} else if(hwDraftAdd && hwDraftAdd.sub === (panel.getAttribute("data-sub") || "")){
+hwDraftAdd = null;
+}
+}
+var ep = document.querySelector("#hwArea .hw-edit-panel");
+if(ep){
+var em = $("hwEditMin"), ec = $("hwEditDueChk"), ed = $("hwEditDue");
+hwDraftEdit = {
+id: ep.getAttribute("data-edit") || "",
+min: em ? String(em.value || "") : "",
+dueChk: !!(ec && ec.checked),
+due: ed ? String(ed.value || "") : ""
+};
+}
+saveHwDrafts();
+}
 
 function captureDrafts(){
   if(skipDraft){ skipDraft = false; draftFields = null; return; }
@@ -9083,6 +9534,7 @@ function captureDrafts(){
     }
   });
   draftFields = d;
+  captureHwDrafts();
 }
 
 function restoreDrafts(){
@@ -9194,13 +9646,12 @@ el.style.height = "auto";
 /* +4 补上 1.5px 边框，避免最后一行被裁掉 */
 if(el.scrollHeight > 0) el.style.height = (el.scrollHeight + 4) + "px";
 };
-/* 小加号展开的录入面板：回车添加、Esc 收起，勾选日期才启用日期框 */
+/* 常驻增加栏：回车添加、Esc 清空，勾选日期才启用日期框；添加完仍留在原位 */
 var addTitle = $("hwAddTitle");
 if(addTitle){
-addTitle.focus();
 addTitle.addEventListener("keydown", function(e){
 if(e.key === "Enter"){ e.preventDefault(); saveHwAdd(); }
-else if(e.key === "Escape"){ e.preventDefault(); hwAddSubject = ""; renderPage(); }
+else if(e.key === "Escape"){ e.preventDefault(); addTitle.value = ""; }
 });
 var addMin = $("hwAddMin");
 if(addMin) addMin.addEventListener("keydown", function(e){
@@ -9217,7 +9668,24 @@ dueInp.focus();
 }
 });
 }
+/* 输入内容随时存本机草稿，切页回来还在 */
+["hwAddTitle","hwAddMin","hwAddDue"].forEach(function(id){
+var el = $(id);
+if(el) el.addEventListener("input", captureHwDrafts);
+});
+if(dueChk) dueChk.addEventListener("change", captureHwDrafts);
 }
+/* 编辑面板：只改时长和截止日期 */
+var editMin = $("hwEditMin"), editDueChk = $("hwEditDueChk"), editDue = $("hwEditDue");
+if(editDueChk && editDue){
+editDueChk.addEventListener("change", function(){
+editDue.disabled = !editDueChk.checked;
+});
+}
+[["hwEditMin", editMin], ["hwEditDue", editDue]].forEach(function(pair){
+if(pair[1]) pair[1].addEventListener("input", captureHwDrafts);
+});
+if(editDueChk) editDueChk.addEventListener("change", captureHwDrafts);
 /* 作业内容就地编辑：回车或点别处保存，Esc 还原 */
 var tits = document.querySelectorAll('[data-act="hwEdit"]');
 for(var j=0;j<tits.length;j++){
@@ -9420,10 +9888,14 @@ done:false, date:d0, due: finalDue, duePicked: picked, minutes: minutes || "",
 created:now.getTime(), createdLabel:(now.getMonth()+1)+"/"+now.getDate()+" 布置"
 });
 }
-/* 小加号面板：保存作业内容、建议时长和日期 */
+/* 常驻增加栏：保存作业内容、建议时长和日期。保存后面板不收起，清空输入继续添加 */
 function saveHwAdd(){
 if(!canEdit("homework")){ editGuard("homework"); return; }
-if(!hwAddSubject) return;
+/* 常驻栏用面板上的 data-sub 定位科目，不再依赖 hwAddSubject，避免重复弹出 */
+var panel = document.querySelector("#hwArea .hw-add-bar");
+if(!panel) return;
+var sub = panel.getAttribute("data-sub") || "";
+if(!sub) return;
 var titleEl = $("hwAddTitle");
 var v = titleEl ? String(titleEl.value || "").trim() : "";
 if(!v){ toast("先写点作业内容再添加吧", "✏️"); if(titleEl) titleEl.focus(); return; }
@@ -9443,10 +9915,46 @@ due = (dueEl && dueEl.value) ? dueEl.value : todayStr();
 if(due < todayStr()) due = todayStr();
 duePicked = true;
 }
-pushHomework(hwAddSubject, v, minutes, due, duePicked);
+pushHomework(sub, v, minutes, due, duePicked);
+/* 保存后留在原处继续添加：清空草稿、跳过恢复、重绘后把焦点放回输入框 */
+hwDraftAdd = null;
+skipDraft = true;
 commit();
 renderPage();
-toast(hwAddSubject + " 加了一条", "📚");
+var again = $("hwAddTitle");
+if(again) again.focus();
+toast(sub + " 加了一条", "📚");
+}
+/* 编辑面板：只改建议时长与截止日期，标题仍用标题框直接改 */
+function saveHwEdit(id){
+if(!canEdit("homework")){ editGuard("homework"); return; }
+var hit = null;
+store.homeworks.forEach(function(h){ if(h.id === id) hit = h; });
+if(!hit){ hwEditId = ""; renderPage(); return; }
+var minutes = "";
+var minEl = $("hwEditMin");
+if(minEl && String(minEl.value || "").trim() !== ""){
+var n = parseInt(minEl.value, 10);
+if(isNaN(n) || n <= 0){ toast("建议时长填 1–600 分钟", "⏱"); minEl.focus(); return; }
+if(n > 600) n = 600;
+minutes = n;
+}
+var chk = $("hwEditDueChk"), dueEl = $("hwEditDue");
+var due = hit.date, picked = false;
+if(chk && chk.checked){
+due = (dueEl && dueEl.value) ? dueEl.value : (hwDeadlineOf(hit) || hit.date);
+if(due < hit.date) due = hit.date;
+if(due !== hit.date) picked = true;
+}
+hit.minutes = minutes;
+hit.due = due;
+hit.duePicked = picked;
+hit.updatedAt = Date.now();
+hwEditId = "";
+skipDraft = true;
+commit();
+renderPage();
+toast("已更新这条作业", "✅");
 }
 /* 改作业内容：不改不写库；清空则还原（删除请点 ✕） */
 function saveHwTitle(id, val){
@@ -9457,6 +9965,7 @@ if(!hit) return;
 if(!v){ renderPage(); toast("作业内容不能为空，要删除请点 ✕", "✏️"); return; }
 if(v === hit.title) return;
 hit.title = v;
+hit.updatedAt = Date.now();
 commit();
 toast("已改好", "✏️");
 }
@@ -10129,7 +10638,7 @@ renderPage();
 break;
 case "pickBoardDate":
 boardDate = el.getAttribute("data-d") || "";
-hwAddSubject = "";
+hwEditId = "";
 var bd = parseDate(boardDate);
 if(bd) calCursor = { y:bd.getFullYear(), m:bd.getMonth() };
 renderPage();
@@ -10145,7 +10654,7 @@ break;
 case "boardToday":
 boardDate = "";
 calCursor = null;
-hwAddSubject = "";
+hwEditId = "";
 renderPage();
 break;
 case "toggleBoardDisplay":
@@ -10158,19 +10667,24 @@ case "toggleBoardHwLayout":
 boardHwLayout = boardHwLayout === "cards" ? "list" : "cards";
 renderPage();
 break;
-case "hwAddOpen":
-if(!canEdit("homework")) break;
-hwAddSubject = el.getAttribute("data-sub") || "";
-renderPage();
-break;
-case "hwAddCancel":
-if(!canEdit("homework")) break;
-hwAddSubject = "";
-renderPage();
-break;
 case "hwAddSave":
 if(!canEdit("homework")) break;
 saveHwAdd();
+break;
+case "hwEditOpen":
+if(!canEdit("homework")) break;
+hwEditId = hwEditId === (el.getAttribute("data-id") || "") ? "" : (el.getAttribute("data-id") || "");
+renderPage();
+break;
+case "hwEditCancel":
+hwEditId = "";
+hwDraftEdit = null;
+saveHwDrafts();
+renderPage();
+break;
+case "hwEditSave":
+if(!canEdit("homework")) break;
+saveHwEdit(el.getAttribute("data-id") || "");
 break;
 case "pickLucky":
 pickLucky();
@@ -10888,6 +11402,11 @@ store.settings.classShort = String(store.settings.className||"").replace(/[^0-9]
 }
 archiveAll();
 saveDailySnapshot();
+readHwDrafts();
+/* 读取上次没传完的增量操作队列，启动后继续上传 */
+readOpsQueue();
+opSigPrev = opStoreSig(store);
+opSigNonRec = opNonRecSig(store);
 currentRoute = hashRoute() || "home";
 try { if(!window.location.hash) window.location.hash = "#/home"; } catch(e){}
 bindGlobal();
@@ -10969,7 +11488,23 @@ cloudErrText: cloudErrText,
 cloudErrKind: function(){ return cloudErrKind; },
 cloudNetStreak: function(){ return cloudNetStreak; },
 cloudFetchState: cloudFetchState,
-cloudTimeoutMs: function(){ return CLOUD_TIMEOUT_MS; }
+cloudTimeoutMs: function(){ return CLOUD_TIMEOUT_MS; },
+readOpsQueue: readOpsQueue,
+saveOpsQueue: saveOpsQueue,
+pushOp: pushOp,
+opNewId: opNewId,
+opStoreSig: opStoreSig,
+opNonRecSig: opNonRecSig,
+opsFromSig: opsFromSig,
+opPushPlan: opPushPlan,
+pushOpsBatch: pushOpsBatch,
+pullOpsBatch: pullOpsBatch,
+applyOpsToStore: applyOpsToStore,
+applyOpBatch: applyOpBatch,
+syncOpSeq: syncOpSeq,
+opQueueLen: function(){ return opQueue.length; },
+opSeqGet: function(){ return opSeq; },
+opNeedFull: function(){ return opNeedFull; }
 };
 }
 })();

@@ -241,6 +241,187 @@ begin
 end;
 $$;
 
+-- 5.5) 增量操作日志（op-log）：客户端只上传“这次改了什么”，不再整份覆盖
+--    记录型集合（homeworks/birthdays/...）的增删改走本表；settings 等非记录字段
+--    仍由 save_state 整份兜底，并写一条 baseline 操作提示其他设备重新对齐。
+create table if not exists public.class_ops (
+  seq bigserial primary key,
+  op_id text not null unique,
+  device text not null default '',
+  role text not null default 'guest',
+  at bigint not null default 0,
+  kind text not null,
+  coll text not null default '',
+  rec_id text not null default '',
+  data jsonb,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists class_ops_seq_idx on public.class_ops(seq);
+
+alter table public.class_ops enable row level security;
+revoke all on table public.class_ops from anon, authenticated, public;
+
+-- 应用一批操作：逐条按 id 合并 / 写墓碑，然后整体回写 class_state
+create or replace function public.push_ops(
+  pwd text,
+  role text,
+  ops jsonb
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+declare
+  safe_role text := case when role = 'admin' then 'admin' else 'guest' end;
+  cur jsonb;
+  new_rev bigint;
+  op jsonb;
+  n int := 0;
+  coll text;
+  rid text;
+  stamp bigint;
+  tomb jsonb;
+  max_seq bigint;
+begin
+  if ops is null or jsonb_typeof(ops) <> 'array' then
+    raise exception 'ops must be a json array';
+  end if;
+  if jsonb_array_length(ops) = 0 then
+    return jsonb_build_object('rev', (select rev from public.class_state where id = 'main'),
+                              'seq', coalesce((select max(seq) from public.class_ops), 0),
+                              'applied', 0);
+  end if;
+  if jsonb_array_length(ops) > 300 then
+    raise exception 'too many ops in one batch (max 300)';
+  end if;
+
+  if safe_role = 'admin' then
+    if pwd is null or not public.check_admin(pwd) then
+      raise exception 'invalid admin password';
+    end if;
+  end if;
+
+  select payload into cur from public.class_state where id = 'main' for update;
+  if cur is null then
+    cur := '{}'::jsonb;
+  end if;
+
+  for op in select * from jsonb_array_elements(ops) loop
+    coll := coalesce(op ->> 'coll', '');
+    rid  := coalesce(op ->> 'rec_id', '');
+    stamp := coalesce((op ->> 'at')::bigint, 0);
+
+    -- 访客身份只能改请假 / 留言 / 反馈，其余集合的操作直接丢弃
+    if safe_role <> 'admin' and coll <> '' and coll not in ('leaves','messages','issues') then
+      coll := '';
+    end if;
+
+    if op ->> 'kind' = 'upsert' and coll <> '' and jsonb_typeof(op -> 'data') = 'object' then
+      cur := jsonb_set(
+        cur,
+        array[coll],
+        public.merge_records_jsonb(coalesce(cur -> coll, '[]'::jsonb), jsonb_build_array(op -> 'data')),
+        true
+      );
+      n := n + 1;
+    elsif op ->> 'kind' = 'delete' and coll <> '' and rid <> '' then
+      tomb := coalesce(cur -> 'deleted', '{}'::jsonb);
+      if jsonb_typeof(tomb -> coll) is distinct from 'object' then
+        tomb := jsonb_set(tomb, array[coll], '{}'::jsonb, true);
+      end if;
+      tomb := jsonb_set(tomb, array[coll, rid], to_jsonb(stamp), true);
+      cur := jsonb_set(cur, '{deleted}', tomb, true);
+      n := n + 1;
+    elsif op ->> 'kind' = 'set' and coll = 'settings' and jsonb_typeof(op -> 'data') = 'object' then
+      cur := jsonb_set(
+        cur,
+        '{settings}',
+        coalesce(cur -> 'settings', '{}'::jsonb) || ((op -> 'data') - 'adminPassword'),
+        true
+      );
+      n := n + 1;
+    end if;
+
+    insert into public.class_ops(op_id, device, role, at, kind, coll, rec_id, data)
+    values (
+      coalesce(nullif(op ->> 'id', ''), 'op_' || gen_random_uuid()::text),
+      coalesce(op ->> 'device', ''),
+      safe_role,
+      stamp,
+      coalesce(op ->> 'kind', ''),
+      coll,
+      rid,
+      coalesce(op -> 'data', 'null'::jsonb)
+    )
+    on conflict (op_id) do nothing;
+  end loop;
+
+  cur := public.apply_tombstones_jsonb(cur);
+
+  update public.class_state
+  set payload = cur,
+      rev = rev + 1,
+      updated_at = now()
+  where id = 'main'
+  returning rev into new_rev;
+
+  select coalesce(max(seq), 0) into max_seq from public.class_ops;
+
+  return jsonb_build_object('rev', new_rev, 'seq', max_seq, 'applied', n);
+end;
+$$;
+
+revoke all on function public.push_ops(text, text, jsonb) from public;
+grant execute on function public.push_ops(text, text, jsonb) to anon, authenticated;
+
+-- 拉取增量：返回 since 之后的操作（默认最多 300 条）以及当前最大 seq
+create or replace function public.pull_ops(since bigint default 0, limit_n int default 300)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions, pg_temp
+as $$
+declare
+  head bigint;
+  lim int;
+  out jsonb;
+begin
+  lim := greatest(1, least(coalesce(limit_n, 300), 500));
+  select coalesce(max(seq), 0) into head from public.class_ops;
+
+  select coalesce(
+           jsonb_agg(
+             jsonb_build_object(
+               'seq', o.seq,
+               'id', o.op_id,
+               'kind', o.kind,
+               'coll', o.coll,
+               'rec_id', o.rec_id,
+               'at', o.at,
+               'data', o.data
+             )
+             order by o.seq
+           ),
+           '[]'::jsonb
+         )
+  into out
+  from (
+    select seq, op_id, kind, coll, rec_id, at, data
+    from public.class_ops
+    where seq > coalesce(since, 0)
+    order by seq
+    limit lim
+  ) o;
+
+  return jsonb_build_object('head', head, 'ops', out);
+end;
+$$;
+
+revoke all on function public.pull_ops(bigint, int) from public;
+grant execute on function public.pull_ops(bigint, int) to anon, authenticated;
+
 -- 6) 保存数据（服务端按 id 合并，不再整份覆盖）
 --    role = admin：以云端为底、叠加本次上传，再对每个集合按 id 合并（并集 + 墓碑优先）
 --    role = guest：只允许改 leaves / messages / issues，其余字段原样保留
@@ -399,6 +580,21 @@ begin
       updated_at = now()
   where id = 'main'
   returning rev into new_rev;
+
+  -- 整份保存后写一条基线操作：其他设备看到 baseline 就改为整份重新对齐，
+  -- 而不是把这条当成普通增量去逐条应用（避免重复/错序）。
+  insert into public.class_ops(op_id, device, role, at, kind, coll, rec_id, data)
+  values (
+    'base_' || new_rev::text,
+    '',
+    safe_role,
+    (extract(epoch from clock_timestamp()) * 1000)::bigint,
+    'baseline',
+    '',
+    '',
+    '{}'::jsonb
+  )
+  on conflict (op_id) do nothing;
 
   return jsonb_build_object('rev', new_rev, 'payload', merged);
 end;
@@ -581,7 +777,7 @@ create or replace function public.schema_version()
 returns text
 language sql
 immutable
-as $$ select '1.22'::text $$;
+as $$ select '1.23'::text $$;
 
 revoke all on function public.schema_version() from public;
 grant execute on function public.schema_version() to anon, authenticated;
