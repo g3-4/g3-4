@@ -1408,7 +1408,7 @@ background-image:radial-gradient(rgba(255,243,228,.05) 1px,transparent 1px);back
 }
 
 /* ============================================================
-   ===== 主题皮肤层（PCL2 / MD Expressive / 深浅模式） =====
+   ===== 主题皮肤层（Lolia / PCL2 / MD Expressive / 深浅模式） =====
    由 body[data-skin] 与 body[data-mode] 驱动；
    本层只声明颜色类属性，不含任何 font-size 与布局尺寸，
    因此不会影响「显示模式」在班级大屏上的字号与版式。
@@ -1432,6 +1432,7 @@ background-image:radial-gradient(rgba(255,243,228,.05) 1px,transparent 1px);back
 
 /* 新皮肤同时接上旧主题的 --t-* 变量，避免基础层遗留规则取到非法值 */
 :is(html,body)[data-skin="lolia"],
+:is(html,body)[data-skin="pcl2"],
 :is(html,body)[data-skin="m3"]{
   --t-accent:var(--sk-accent);
   --t-soft:var(--sk-accent-soft);
@@ -1439,10 +1440,102 @@ background-image:radial-gradient(rgba(255,243,228,.05) 1px,transparent 1px);back
 }
 
 /* ============================================================
-   1) PCL2（原 Lolia）· 浅色
-   bg #eef0f2 / surface #ffffff / accent #2563c9 / 标题栏 #2563c9
+   1) Lolia · 浅色
+   bg #eef3fa / surface #ffffff / accent #0052eb
    ============================================================ */
 :is(html,body)[data-skin="lolia"]{
+  --sk-bg:#eef3fa;
+  --sk-tint1:rgba(0,82,235,.06);
+  --sk-tint2:rgba(14,116,144,.045);
+  --sk-tint3:rgba(99,102,241,.040);
+  --sk-dot:rgba(0,82,235,.06);
+
+  --sk-surface:#ffffff;
+  --sk-surface-2:#f4f8fd;
+  --sk-surface-3:#e8eff8;
+  --sk-line:#d7e2f0;
+  --sk-line-2:#b9cbe0;
+
+  --sk-ink:#0f172b;
+  --sk-ink-2:#3d4d66;
+  --sk-ink-3:#455263;
+
+  --sk-accent:#0052eb;
+  --sk-on-accent:#ffffff;
+  --sk-accent-soft:#e3ecfe;
+  --sk-accent-line:#93b4f5;
+
+  --sk-ok:#0b6340;      --sk-ok-soft:#e2f5ec;
+  --sk-warn:#7d4d00;    --sk-warn-soft:#fdf2dc;
+  --sk-danger:#a81f18;  --sk-danger-soft:#fbe9e7;
+  --sk-info:#0052eb;    --sk-info-soft:#e3ecfe;
+
+  --sk-shadow:0 1px 2px rgba(15,23,43,.06),0 8px 22px rgba(15,23,43,.07);
+  --sk-shadow-lg:0 18px 44px rgba(15,23,43,.14);
+  --sk-topbar:rgba(255,255,255,.86);
+  --sk-topbar-line:#d7e2f0;
+
+  --sk-hero1:#e3eefb; --sk-hero2:#eef6ff; --sk-hero3:#e6f4f9;
+
+  --sk-ico1bg:#e3eefb; --sk-ico1fg:#084a83;
+  --sk-ico2bg:#e0f2f7; --sk-ico2fg:#0a5766;
+  --sk-ico3bg:#eae6fb; --sk-ico3fg:#4a3fa8;
+  --sk-ico4bg:#e2f5ec; --sk-ico4fg:#084a2d;
+  --sk-ico5bg:#f0e8fb; --sk-ico5fg:#6a3fb5;
+  --sk-ico6bg:#fdf2dc; --sk-ico6fg:#7d4d00;
+}
+
+/* ============================================================
+   2) Lolia · 深色（签名皮肤）
+   bg #0f172b / surface #16203a / accent #38bdf8
+   ============================================================ */
+:is(html,body)[data-skin="lolia"][data-mode="dark"]{
+  --sk-bg:#0f172b;
+  --sk-tint1:rgba(56,189,248,.10);
+  --sk-tint2:rgba(45,212,191,.06);
+  --sk-tint3:rgba(99,102,241,.09);
+  --sk-dot:rgba(56,189,248,.09);
+
+  --sk-surface:#16203a;
+  --sk-surface-2:#1b2742;
+  --sk-surface-3:#223052;
+  --sk-line:#2b3b57;
+  --sk-line-2:#3b5074;
+
+  --sk-ink:#e8eef8;
+  --sk-ink-2:#b7c4d8;
+  --sk-ink-3:#a8b8ce;
+
+  --sk-accent:#38bdf8;
+  --sk-on-accent:#06121f;
+  --sk-accent-soft:#182238;
+  --sk-accent-line:#2f6f96;
+
+  --sk-ok:#4ade80;      --sk-ok-soft:rgba(74,222,128,.15);
+  --sk-warn:#fbbf24;    --sk-warn-soft:rgba(251,191,36,.15);
+  --sk-danger:#fd8fa1;  --sk-danger-soft:rgba(251,113,133,.15);
+  --sk-info:#7dd3fc;    --sk-info-soft:rgba(125,211,252,.15);
+
+  --sk-shadow:0 1px 2px rgba(0,0,0,.34),0 10px 26px rgba(0,0,0,.34);
+  --sk-shadow-lg:0 22px 60px rgba(0,0,0,.55);
+  --sk-topbar:rgba(15,23,43,.84);
+  --sk-topbar-line:#223052;
+
+  --sk-hero1:#16233f; --sk-hero2:#1b2a4a; --sk-hero3:#16283a;
+
+  --sk-ico1bg:rgba(56,189,248,.17);  --sk-ico1fg:#7dd3fc;
+  --sk-ico2bg:rgba(45,212,191,.17);  --sk-ico2fg:#5eead4;
+  --sk-ico3bg:rgba(167,139,250,.19); --sk-ico3fg:#c4b5fd;
+  --sk-ico4bg:rgba(74,222,128,.17);  --sk-ico4fg:#86efac;
+  --sk-ico5bg:rgba(244,114,182,.17); --sk-ico5fg:#f9a8d4;
+  --sk-ico6bg:rgba(251,191,36,.17);  --sk-ico6fg:#fcd34d;
+}
+
+/* ============================================================
+   2b) PCL2（PCL CE 风格）· 浅色
+   bg #eef0f2 / surface #ffffff / accent #2563c9 / 标题栏 #2563c9
+   ============================================================ */
+:is(html,body)[data-skin="pcl2"]{
   --sk-bg:#eef0f2;
   --sk-tint1:rgba(37,99,201,.05);
   --sk-tint2:rgba(37,99,201,.03);
@@ -1485,10 +1578,10 @@ background-image:radial-gradient(rgba(255,243,228,.05) 1px,transparent 1px);back
 }
 
 /* ============================================================
-   2) PCL2（原 Lolia）· 深色
+   2c) PCL2（PCL CE 风格）· 深色
    bg #1e1e1e / surface #262626 / accent #5aa9ff / 标题栏 #1c4fa8
    ============================================================ */
-:is(html,body)[data-skin="lolia"][data-mode="dark"]{
+:is(html,body)[data-skin="pcl2"][data-mode="dark"]{
   --sk-bg:#1e1e1e;
   --sk-tint1:rgba(90,169,255,.07);
   --sk-tint2:rgba(90,169,255,.05);
@@ -1529,6 +1622,7 @@ background-image:radial-gradient(rgba(255,243,228,.05) 1px,transparent 1px);back
   --sk-ico5bg:#33283f; --sk-ico5fg:#d3b6f5;
   --sk-ico6bg:#3a3020; --sk-ico6fg:#f5cd7a;
 }
+
 
 /* ============================================================
    3) MD Expressive · 浅色
@@ -3471,8 +3565,10 @@ body[data-skin] .toc-ico{background:var(--sk-accent-soft)!important;color:var(--
 body[data-skin] .toc-item::after{background:var(--sk-accent-soft)!important;opacity:.42}
 body[data-skin] .toc-item:hover::after{opacity:.62}
 body[data-skin="lolia"] .toc-item .cnt,
+body[data-skin="pcl2"] .toc-item .cnt,
 body[data-skin="m3"] .toc-item .cnt{color:var(--sk-on-accent);background:var(--sk-accent)}
 body[data-skin="lolia"] .toc-item .go,
+body[data-skin="pcl2"] .toc-item .go,
 body[data-skin="m3"] .toc-item .go{color:var(--sk-accent)}
 
 /* ---------- 13. 表单下拉箭头（原为暖棕色，皮肤下改中性）---------- */
@@ -3514,28 +3610,28 @@ body[data-skin][data-mode="dark"]{
 }
 
 /* ---------- 17. PCL2 蓝色标题栏内的文字配色（顶栏 #2563c9 / 深色 #1c4fa8） ---------- */
-body[data-skin="lolia"] .badge-logo{
+body[data-skin="pcl2"] .badge-logo{
   background:#ffffff;
   color:#1f56ae;
   box-shadow:none;
 }
-body[data-skin="lolia"] .brand .nm{color:#ffffff}
-body[data-skin="lolia"] .brand .tm{color:#e6eefb}
-body[data-skin="lolia"] .nav a{color:#eaf0fb}
-body[data-skin="lolia"] .nav a:hover{
+body[data-skin="pcl2"] .brand .nm{color:#ffffff}
+body[data-skin="pcl2"] .brand .tm{color:#e6eefb}
+body[data-skin="pcl2"] .nav a{color:#eaf0fb}
+body[data-skin="pcl2"] .nav a:hover{
   color:#ffffff;
   background:rgba(0,0,0,.16);
 }
-body[data-skin="lolia"] .nav a.on{
+body[data-skin="pcl2"] .nav a.on{
   background:#ffffff!important;
   color:#1f56ae!important;
   box-shadow:none!important;
 }
-body[data-skin="lolia"] .top-clock{color:#eaf0fb}
-body[data-skin="lolia"] .top-clock .d{opacity:1;color:#dfe9f8}
-body[data-skin="lolia"] .top-clock:hover .t{color:#ffffff}
+body[data-skin="pcl2"] .top-clock{color:#eaf0fb}
+body[data-skin="pcl2"] .top-clock .d{opacity:1;color:#dfe9f8}
+body[data-skin="pcl2"] .top-clock:hover .t{color:#ffffff}
 
-body[data-skin="lolia"][data-mode="dark"] .nav a.on{
+body[data-skin="pcl2"][data-mode="dark"] .nav a.on{
   background:#ffffff!important;
   color:#17478f!important;
 }
@@ -3934,7 +4030,7 @@ var CHANGELOG = [
 "应到点名新增「快捷组」：可在应到名单上方「管理分组」里新建分组、命名并勾选成员（一个同学可以同时在多个分组里）。点分组名字即可快速勾选该组全部成员，再点保存即可。分组只在「应到」点名界面显示，实到界面不显示，数据随班级数据一起云端同步。",
 "全屏时钟左上角指示灯可点击切换：黄灯为正常计时，红灯为「偷懒模式」（界面上不做任何提示）。红灯时计时器每 1 秒真实时间只走 0.99 秒，即每一秒都悄悄多出 0.01 秒；黄灯恢复正常。计时进行中点击不生效，只有在未开始或计时结束后才能切换；开跑时锁定的模式本轮不变。",
 "进入显示模式（班级大屏）时自动请求浏览器全屏，退出显示模式时自动退出全屏；按 Esc / F11 手动退出全屏时也会自动退出显示模式，避免界面卡在全屏布局。",
-"合并主题皮肤：新增「PCL2」（原名 Lolia）「MD Expressive」两套主题色与「浅色 / 深色」深浅模式开关（设置页「显示与字体」），深色模式对全部主题可用；原五个主题（暖橙、薄荷、海盐蓝、樱花粉、暮紫）保留，经典主题的深色为中性暗色。本次只合并主题色与深浅色相关内容，未改动其它功能。",
+"合并主题皮肤：新增「Lolia」「PCL2」「MD Expressive」三套主题色与「浅色 / 深色」深浅模式开关（设置页「显示与字体」），深色模式对全部主题可用；原五个主题（暖橙、薄荷、海盐蓝、樱花粉、暮紫）保留，经典主题的深色为中性暗色。本次只合并主题色与深浅色相关内容，未改动其它功能。",
 "README.md 同步本次迭代记录。"
 ]},
 { date:"2026-12-05", ver:"v1.21", title:"权限合并、作业日期逻辑、显示模式与安全加固", items:[
@@ -4629,11 +4725,12 @@ var UI_THEMES = [
 { key:"sky", name:"海盐蓝" },
 { key:"rose", name:"樱花粉" },
 { key:"violet", name:"暮紫" },
-{ key:"lolia", name:"PCL2" },
+{ key:"lolia", name:"Lolia" },
+{ key:"pcl2", name:"PCL2" },
 { key:"m3", name:"MD Expressive" }
 ];
 /* 新皮肤主题：由 body[data-skin] / body[data-mode] 驱动，旧主题为 legacy 皮肤 */
-var SKIN_THEMES = { lolia:1, m3:1 };
+var SKIN_THEMES = { lolia:1, pcl2:1, m3:1 };
 var UI_MODES = [
 { key:"light", name:"浅色" },
 { key:"dark", name:"深色" }
@@ -4675,9 +4772,9 @@ try {
 document.documentElement.style.setProperty("--fs-base", String(uiPrefs.fontScale));
 document.documentElement.style.setProperty("--dfs", String(uiPrefs.displayFontScale));
 document.documentElement.style.setProperty("--rfs", String(uiPrefs.remindFontScale));
-document.body.classList.remove("theme-warm","theme-mint","theme-sky","theme-rose","theme-violet");
+document.body.classList.remove("theme-warm","theme-mint","theme-sky","theme-rose","theme-violet","theme-lolia","theme-pcl2","theme-m3");
 document.body.classList.add("theme-" + (uiPrefs.theme || "warm"));
-/* 新皮肤（PCL2 / MD Expressive）走 data-skin + data-mode；旧五主题走 legacy 皮肤，仅深色时挂载 */
+/* 新皮肤（Lolia / PCL2 / MD Expressive）走 data-skin + data-mode；旧五主题走 legacy 皮肤，仅深色时挂载 */
 var skin = SKIN_THEMES[uiPrefs.theme] ? uiPrefs.theme : "legacy";
 var mode = (uiPrefs.mode === "dark") ? "dark" : "light";
 var roots = [document.documentElement, document.body];
@@ -9425,7 +9522,7 @@ var displayCard = '<section class="card" style="margin-top:16px">'
 +       '<input type="range" id="scrollSpeed" min="4" max="100" step="2" value="'+uiPrefs.scrollSpeed+'">'
 +       '<span class="pref-val" id="scrollSpeedVal">'+uiPrefs.scrollSpeed+' px/s</span></div></div>'
 +   '</div>'
-+   '<p class="pref-note">主题选「PCL2」或「MD Expressive」时生效；深浅模式对全部主题可用（暖橙等经典主题的深色为中性暗色）。显示模式字号只在「今日总览 · 显示模式」生效；自动滚动用于内容超出单屏的栏目。数据备份与云同步已移至「开发」分栏。</p>'
++   '<p class="pref-note">主题选「Lolia」「PCL2」或「MD Expressive」时生效；深浅模式对全部主题可用（暖橙等经典主题的深色为中性暗色）。显示模式字号只在「今日总览 · 显示模式」生效；自动滚动用于内容超出单屏的栏目。数据备份与云同步已移至「开发」分栏。</p>'
 + '</section>';
 return '<div class="page-hd"><div class="ico orange" data-egg-edit="1">⚙️</div><div><h1>设置</h1><p>'+(canSet?"班级信息、档案与权限":(canStudents?roleLabel()+" · 可修改学生档案":roleLabel()+" · 设置只读"))+'</p></div></div>'
 + note
