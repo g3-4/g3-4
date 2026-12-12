@@ -736,8 +736,10 @@ background:rgba(255,255,255,.55);font-size:calc(11.5px * var(--fs));color:#9a8a9
 .sync-dot{width:7px;height:7px;border-radius:50%;background:#c9bcb4;box-shadow:0 0 0 3px rgba(201,188,180,.16);flex:none}
 .sync-dot.ok{background:#59c3a4;box-shadow:0 0 0 3px rgba(89,195,164,.16)}
 .sync-dot.err{background:#e58a95;box-shadow:0 0 0 3px rgba(229,138,149,.16)}
+.sync-dot.warn{background:#e3b073;box-shadow:0 0 0 3px rgba(227,176,115,.18)}
 .sync-sep{color:#d2c4bc}
 .sync-err{color:#c56b7a;font-weight:800}
+.sync-err.net{color:#b98b47;font-weight:700}
 .sync-card .sync-desc{margin:0 0 12px;font-size:calc(11.8px * var(--fs));line-height:1.75;color:#a3949a;font-weight:600}
 .perm-role-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .perm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
@@ -2585,11 +2587,18 @@ body[data-skin] .sync-dot.err{
   background:var(--sk-danger-soft);
   box-shadow:var(--sk-shadow);
 }
+body[data-skin] .sync-dot.warn{
+  background:var(--sk-accent);
+  box-shadow:var(--sk-shadow);
+}
 body[data-skin] .sync-sep{
   color:var(--sk-ink-3);
 }
 body[data-skin] .sync-err{
   color:var(--sk-danger);
+}
+body[data-skin] .sync-err.net{
+  color:var(--sk-ink-2);
 }
 body[data-skin] .sync-card .sync-desc{
   color:var(--sk-ink-3);
@@ -3782,6 +3791,14 @@ function homeworkVisibleOn(h, date){
  return h.date <= date && end >= date;
 }
 var CHANGELOG = [
+{ date:"2026-12-12", ver:"v1.24", title:"云端状态不再误报异常：请求超时、错误分级与静默重试", items:[
+"给所有云端请求加超时：此前请求没有任何超时控制，网络一卡就一直挂着、界面看着像死掉；现在每个请求最多等 15 秒，超时立刻中止并进入自动重试退避。",
+"错误分级：把「网络慢/抖动」和「服务端真的报错」分开。网络类失败（连接超时、TLS 握手失败、HTTP 5xx、408、429）显示为「网络不稳定 · 重试中」，用琥珀色而不是红色；只有服务端明确返回错误（HTTP 4xx、管理员密码错误、结构缺失）才显示红色「云端异常」。底部状态栏、首页云状态点、开发页状态点三处同步改为这套分级。",
+"自动轮询失败不再弹窗：后台每两分钟的定时同步属于自动行为，此前每次网络抖动都会弹一个「读取云端数据失败」的提示、并在状态栏挂上红字，等于每两分钟骚扰一次。现在自动轮询失败完全静默，只有手动读取备份/手动同步失败才提示。",
+"连续失败才报警：网络类失败单独计数，连续失败 3 次及以上才在状态栏提示「网络连接不稳定，正在自动重试（已连续失败 N 次）」；一旦有一次请求成功就立即清零恢复绿色。偶发一两次抖动完全无感。",
+"诊断背景（供参考）：实测本机到 Supabase 的链路存在间歇性抖动，12 次请求里 6 次延迟 15-18 秒（卡在 TCP 连接或 TLS 握手阶段，不是 Supabase 处理慢），对照组 github/baidu/supabase.com 都在 250ms 内正常，DNS 解析结果也是正确的 Cloudflare 地址、没有污染。因此本次改动只能让界面不误报、并让请求能自动恢复，无法消除线路本身的抖动——如仍频繁卡顿，建议关闭或调整加速器的代理规则。",
+"说明：本次只改前端请求层与显示逻辑，未改动数据结构与合并规则，`supabase-schema.sql` 无需重新部署，服务端结构版本仍为 1.22。"
+]},
 { date:"2026-12-12", ver:"v1.23", title:"修复作业在截止日看不到、同步改动审计", items:[
 "修复「作业在截止日那天看不到」：历史回看、首页今日作业数、月历小圆点、日志归档四处原先只匹配「布置日」，而今日作业视图匹配的是「布置日→截止日」整段区间，两边口径不一致；现在统一按可见区间计算。典型症状是 12-05 布置、12-06 截止的作业，在 12-06 当天回看时一条都显示不出来，看起来就像被吞掉了。",
 "归档补全：作业的可见区间内每一天都会进归档（12-05 布置、12-06 截止的作业，12-06 也会有归档记录），并且归档改为「只增不删」——当前记录被清空时不再删掉历史归档，避免回看旧日期突然空白。",
@@ -4020,6 +4037,80 @@ function cloudGateFail(){
 cloudFailStreak = Math.min(6, cloudFailStreak + 1);
 var wait = Math.min(300000, 10000 * Math.pow(2, cloudFailStreak));
 cloudNextAllowed = Date.now() + wait;
+}
+/* ===== 云端请求：超时控制 + 错误分级（v1.24） =====
+   本机到 Supabase 的链路存在间歇性抖动（实测约半数请求在 TCP/TLS 阶段卡十几秒），
+   这类"网络慢"和"服务端真出错"要分开处理，否则每两分钟就闪一次红色"云端异常"。 */
+var CLOUD_TIMEOUT_MS = 15000;
+var cloudNetStreak = 0;      /* 连续网络类失败次数 */
+var cloudErrKind = "";       /* "" | "net" | "server" */
+/* 包装 fetch：超时即中止，并把错误归类成 net / server */
+function cloudFetch(url, opts){
+  opts = opts || {};
+  var ctrl = null;
+  var timer = null;
+  var init = { headers: opts.headers || cloudHeaders(), cache: opts.cache || "no-store" };
+  if(opts.method) init.method = opts.method;
+  if(opts.body !== undefined) init.body = opts.body;
+  if(typeof window.AbortController === "function"){
+    ctrl = new window.AbortController();
+    init.signal = ctrl.signal;
+    timer = setTimeout(function(){ try { ctrl.abort(); } catch(e){} }, CLOUD_TIMEOUT_MS);
+  }
+  var clear = function(){ if(timer){ clearTimeout(timer); timer = null; } };
+  return fetch(url, init).then(function(res){
+    clear();
+    if(!res.ok){
+      /* 服务端会带 message/hint/details（如 invalid admin password），要原样保留 */
+      return res.text().then(function(txt){
+        var data = null;
+        try { data = txt ? JSON.parse(txt) : null; } catch(e){ data = txt; }
+        var msg = (data && (data.message || data.hint || data.details)) || ("HTTP " + res.status);
+        var err = new Error(msg);
+        err.cloudKind = (res.status >= 500 || res.status === 408 || res.status === 429) ? "net" : "server";
+        err.cloudStatus = res.status;
+        throw err;
+      }, function(){
+        var err = new Error("HTTP " + res.status);
+        err.cloudKind = (res.status >= 500 || res.status === 408 || res.status === 429) ? "net" : "server";
+        err.cloudStatus = res.status;
+        throw err;
+      });
+    }
+    return res;
+  }, function(e){
+    clear();
+    var err = new Error(ctrl && ctrl.signal && ctrl.signal.aborted ? "请求超时（超过 " + Math.round(CLOUD_TIMEOUT_MS / 1000) + " 秒）" : String((e && e.message) || e));
+    err.cloudKind = "net";
+    throw err;
+  });
+}
+/* 统一的失败登记：网络类只累加计数，服务端错误才立刻算异常 */
+function cloudNoteFail(e){
+  var kind = (e && e.cloudKind) || "net";
+  cloudErrKind = kind;
+  if(kind === "net"){
+    cloudNetStreak++;
+    /* 偶发抖动不打扰用户：连续 3 次以上才在界面上提示 */
+    if(cloudNetStreak < 3){
+      cloudLastError = "";
+      return;
+    }
+    cloudLastError = "网络连接不稳定，正在自动重试（已连续失败 " + cloudNetStreak + " 次）";
+  } else {
+    cloudNetStreak = 3;
+    cloudLastError = String((e && e.message) || e);
+  }
+}
+function cloudNoteOk(){
+  cloudNetStreak = 0;
+  cloudErrKind = "";
+  cloudLastError = "";
+}
+/* 网络类错误不该让用户以为数据坏了，用更准确的文案 */
+function cloudErrText(){
+  if(!cloudLastError) return "";
+  return cloudErrKind === "net" ? "网络不稳定" : "云端异常";
 }
 var syncDir = "up";
 var syncRemote = null;
@@ -4699,20 +4790,14 @@ function cloudHeaders(){
 return { "apikey": CLOUD_KEY, "Content-Type": "application/json" };
 }
 function cloudRpc(name, body){
-return fetch(CLOUD_URL + "/rest/v1/rpc/" + name, {
+return cloudFetch(CLOUD_URL + "/rest/v1/rpc/" + name, {
 method: "POST",
-headers: cloudHeaders(),
-cache: "no-store",
 keepalive: true,
 body: JSON.stringify(body || {})
 }).then(function(res){
 return res.text().then(function(text){
 var data = null;
 try { data = text ? JSON.parse(text) : null; } catch(e){ data = text; }
-if(!res.ok){
-var msg = (data && (data.message || data.hint || data.details)) || ("HTTP " + res.status);
-throw new Error(msg);
-}
 return data;
 });
 });
@@ -5197,15 +5282,11 @@ if(!cloudGateOpen(force)) return Promise.resolve(null);
 var ae = document.activeElement;
 if(!force && ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return Promise.resolve(null);
 cloudPulling = true;
-return fetch(CLOUD_URL + "/rest/v1/class_state?id=eq.main&select=payload,rev", {
-headers: cloudHeaders(),
-cache: "no-store"
-}).then(function(res){
-if(!res.ok) throw new Error("HTTP " + res.status);
+return cloudFetch(CLOUD_URL + "/rest/v1/class_state?id=eq.main&select=payload,rev").then(function(res){
 return res.json();
 }).then(function(rows){
 cloudPulling = false;
-cloudLastError = "";
+cloudNoteOk();
 cloudGateOk();
 markCloudSync();
 if(!Array.isArray(rows) || !rows.length) return null;
@@ -5220,7 +5301,7 @@ cloudApplyPayload(payload, rev);
 return { rev: rev, empty: false };
 }).catch(function(e){
 cloudPulling = false;
-cloudLastError = String(e && e.message || e);
+cloudNoteFail(e);
 cloudGateFail();
 return null;
 });
@@ -5259,7 +5340,7 @@ data: data,
 touch_guest: touchGuest
 }).then(function(res){
 cloudBusy = false;
-cloudLastError = "";
+cloudNoteOk();
 cloudGateOk();
 markCloudSync();
 if(res && res.rev) cloudRev = Math.max(cloudRev, Number(res.rev) || 0);
@@ -5274,10 +5355,12 @@ return true;
 }).catch(function(e){
 cloudBusy = false;
 cloudDirty = true;
-cloudLastError = String(e && e.message || e);
+cloudNoteFail(e);
 cloudGateFail();
 if(showError){
-var hint = cloudLastError.indexOf("admin password") >= 0 ? "管理员密码校验失败" : "数据已保存在本机";
+var raw = String((e && e.message) || e);
+var hint = /admin password|bad_password/i.test(raw) ? "管理员密码校验失败"
+: (cloudErrKind === "net" ? "网络不稳定，已保存在本机，稍后自动重试" : "数据已保存在本机");
 toast("云端保存失败：" + hint, "☁️");
 }
 var retryWait = Math.max(6000, cloudNextAllowed - Date.now());
@@ -5370,22 +5453,11 @@ function cloudCheckSchema(force){
     schemaState = state;
     schemaServer = ver;
   };
-  return fetch(CLOUD_URL + "/rest/v1/rpc/schema_version", {
+  return cloudFetch(CLOUD_URL + "/rest/v1/rpc/schema_version", {
     method: "POST",
-    headers: cloudHeaders(),
-    cache: "no-store",
     body: "{}"
   }).then(function(res){
-    if(res.status === 404){
-      /* 函数不存在：确定是旧版服务端，需要重新部署 */
-      put("missing", "");
-      return "";
-    }
     return res.text().then(function(text){
-      if(!res.ok){
-        put("neterr", schemaServer);
-        return "";
-      }
       var data = null;
       try { data = text ? JSON.parse(text) : null; } catch(e){ data = null; }
       if(typeof data !== "string"){
@@ -5395,8 +5467,9 @@ function cloudCheckSchema(force){
       put(data === SCHEMA_WANT ? "ok" : "stale", data);
       return data;
     });
-  }).catch(function(){
-    /* 请求本身失败（离线/DNS/被拦截）：状态未知，不报警 */
+  }).catch(function(e){
+    /* 函数不存在（404）= 旧版服务端，明确提示需要部署；其它失败（离线/DNS/超时）状态未知，不报警 */
+    if(e && e.cloudStatus === 404){ put("missing", ""); return ""; }
     put("neterr", schemaServer);
     return "";
   });
@@ -5421,7 +5494,7 @@ dot = cloudLastError ? "err" : "ok";
 cloudText = currentRole ? "尚未同步" : "登录后开始";
 }
 var err = cloudLastError
-? '<span class="sync-err" title="'+esc(cloudLastError)+'">云端异常</span>'
+? '<span class="sync-err '+(cloudErrKind === "net" ? "net" : "")+'" title="'+esc(cloudLastError)+'">'+cloudErrText()+'</span>'
 : '';
 return '<span class="sync-dot '+dot+'"></span>'
 + '<span>本地保存 <b>'+esc(localText)+'</b></span>'
@@ -5458,14 +5531,10 @@ url = CLOUD_URL + "/rest/v1/class_state_backups?backup_date=eq." + encodeURIComp
 + "&select=payload,rev,created_at";
 }
 }
-return fetch(url, {
-headers: cloudHeaders(),
-cache: "no-store"
-}).then(function(res){
-if(!res.ok) throw new Error("HTTP " + res.status);
+return cloudFetch(url).then(function(res){
 return res.json();
 }).then(function(rows){
-cloudLastError = "";
+cloudNoteOk();
 cloudGateOk();
 markCloudSync();
 if(!Array.isArray(rows) || !rows.length){ syncRemoteUpdatedAt = 0; return { payload:null, rev:0, updatedAt:0 }; }
@@ -5478,17 +5547,18 @@ return { payload:null, rev:rev, updatedAt:syncRemoteUpdatedAt };
 }
 return { payload:payload, rev:rev, updatedAt:syncRemoteUpdatedAt };
 }).catch(function(e){
-cloudLastError = String(e && e.message || e);
+cloudNoteFail(e);
 cloudGateFail();
-toast("读取云端数据失败：" + cloudLastError, "⚠️");
+/* 自动轮询（无 backupDate）失败属于后台行为，不再弹窗打扰；
+   只有用户主动读取备份/手动刷新时才提示。 */
+if(backupDate) toast("读取云端数据失败：" + cloudErrorHint(String((e && e.message) || e)), "⚠️");
 return null;
 });
 }
 function cloudFetchBackups(){
 if(!CLOUD_ON) return Promise.resolve([]);
 function rows(url){
-return fetch(url, { headers: cloudHeaders(), cache:"no-store" }).then(function(res){
-if(!res.ok) return [];
+return cloudFetch(url).then(function(res){
 return res.json();
 }).then(function(v){ return Array.isArray(v) ? v : []; }).catch(function(){ return []; });
 }
@@ -5635,8 +5705,8 @@ $("syncMask").classList.add("show");
 }).catch(function(e){
 syncBusy = false;
 if(btn){ btn.disabled = false; btn.textContent = "手动云同步"; }
-cloudLastError = String(e && e.message || e);
-toast("读取云端失败：" + cloudErrorHint(cloudLastError), "⚠️");
+cloudNoteFail(e);
+toast("读取云端失败：" + cloudErrorHint(String((e && e.message) || e)), "⚠️");
 restartCloudAuto();
 });
 }
@@ -5712,8 +5782,8 @@ function fail(e){
 syncBusy = false;
 $("syncGo").disabled = false;
 $("syncGo").textContent = "开始同步";
-cloudLastError = String(e && e.message || e);
-toast("上传失败：" + cloudLastError, "⚠️");
+cloudNoteFail(e);
+toast("上传失败：" + cloudErrorHint(String((e && e.message) || e)), "⚠️");
 }
 if(syncMakeBackup && currentRole === "admin" && syncRemote){
 $("syncGo").textContent = "创建备份…";
@@ -5726,8 +5796,8 @@ upload();
 syncBusy = false;
 $("syncGo").disabled = false;
 $("syncGo").textContent = "开始同步";
-cloudLastError = String(e && e.message || e);
-toast("创建备份失败：" + cloudErrorHint(cloudLastError), "⚠️");
+cloudNoteFail(e);
+toast("创建备份失败：" + cloudErrorHint(String((e && e.message) || e)), "⚠️");
 });
 } else {
 upload();
@@ -5763,8 +5833,8 @@ renderSyncModal();
 }).catch(function(e){
 syncBusy = false;
 if(goBtn){ goBtn.disabled = false; goBtn.textContent = "开始同步"; }
-cloudLastError = String(e && e.message || e);
-toast("读取备份失败：" + cloudErrorHint(cloudLastError), "⚠️");
+cloudNoteFail(e);
+toast("读取备份失败：" + cloudErrorHint(String((e && e.message) || e)), "⚠️");
 });
 });
 var make = $("syncMakeBackup");
@@ -6436,7 +6506,7 @@ var cloudEl = $("cloudState");
 if(cloudEl){
 var dot = "off", text = "云同步未启用";
 if(CLOUD_ON){
-if(cloudLastError){ dot = "err"; text = "云端异常"; }
+if(cloudLastError){ dot = cloudErrKind === "net" ? "warn" : "err"; text = cloudErrKind === "net" ? "网络不稳定 · 重试中" : "云端异常"; }
 else if(!currentRole){ dot = "off"; text = "未登录 · 等待同步"; }
 else if(syncMeta.cloudAt){ dot = "ok"; text = "云端正常 · " + fmtSyncTime(syncMeta.cloudAt); }
 else { dot = "off"; text = "云端待同步"; }
@@ -8814,7 +8884,7 @@ var issueOpen = liveIssues.filter(function(it){ return !it.resolved; }).length;
 var issueDone = liveIssues.length - issueOpen;
 var cloudDot = "off", cloudText = "未启用";
 if(CLOUD_ON){
-if(cloudLastError){ cloudDot = "err"; cloudText = "异常"; }
+if(cloudLastError){ cloudDot = cloudErrKind === "net" ? "warn" : "err"; cloudText = cloudErrKind === "net" ? "网络不稳" : "异常"; }
 else if(syncMeta.cloudAt){ cloudDot = "ok"; cloudText = "正常"; }
 else { cloudText = currentRole ? "待同步" : "登录后同步"; }
 }
@@ -10865,7 +10935,15 @@ syncLogHtml: syncLogHtml,
 commit: commit,
 homeworkVisibleOn: homeworkVisibleOn,
 renderHwHistory: renderHwHistory,
-archiveAll: archiveAll
+archiveAll: archiveAll,
+cloudFetch: cloudFetch,
+cloudNoteOk: cloudNoteOk,
+cloudNoteFail: cloudNoteFail,
+cloudErrText: cloudErrText,
+cloudErrKind: function(){ return cloudErrKind; },
+cloudNetStreak: function(){ return cloudNetStreak; },
+cloudFetchState: cloudFetchState,
+cloudTimeoutMs: function(){ return CLOUD_TIMEOUT_MS; }
 };
 }
 })();
