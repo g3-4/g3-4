@@ -3791,11 +3791,12 @@ function homeworkVisibleOn(h, date){
  return h.date <= date && end >= date;
 }
 var CHANGELOG = [
-{ date:"2026-12-12", ver:"v1.22.4", title:"仓库迁移到 g3-4 组织，更新项目内所有地址", items:[
+{ date:"2026-12-12", ver:"v1.22.4", title:"仓库迁移到 g3-4 组织，回声洞显示状态改为本机保存", items:[
 "项目从个人账号 `ahhhhhn0Q932/g3-4` 迁移到组织仓库 `g3-4/g3-4`。GitHub 会自动重定向仓库页面的旧链接，但**不会重定向 GitHub Pages 站点**——旧的 <https://ahhhhhn0Q932.github.io/g3-4/> 已返回 404，新地址为 <https://g3-4.github.io/g3-4/>。",
 "更新项目内硬编码的地址：`GITHUB_URL` 常量、维护页显示的「GitHub 仓库」文案、`auto-save-file.zip` 与 `LOCAL_BACKUP_GUIDE.md` 的链接全部指向新仓库；维护页的 GitHub / Releases 按钮由 `GITHUB_URL` 自动拼出，改一处即全部生效。",
 "README.md 与 CLOUD_SETUP.md 中的在线访问地址、代码仓库、客户端下载、Releases 链接同步更新为新地址。",
-"说明：本机 localStorage 的键名（`g3-4_device_id_v1`、`g3-4_remember_login_v1`、`g3-4-master-v1:` 等）**有意保持不变**，否则等同于所有用户的本地数据、设备标识与「记住登录」状态全部失效。`supabase-schema.sql` 与云同步地址不受仓库迁移影响，无需重新部署。"
+"回声洞的「当前显示哪一句」改为**只存本机**（`quoteState` 不再参与同步）：一台设备点「换一句」、或当天第一次打开随机抽到的句子，都不会再改变其他设备首页显示的内容。语句库本身（`quotes`）与收藏（`favorites`）仍照常多端合并同步。推送云端与手动同步上传前都会剔除这个字段，恢复快照时也会保留本机当前的显示状态。",
+"说明：本机 localStorage 的键名（`g3-4_device_id_v1`、`g3-4_remember_login_v1`、`g3-4-master-v1:` 等）**有意保持不变**，否则等同于所有用户的本地数据、设备标识与「记住登录」状态全部失效。`supabase-schema.sql` 与云同步地址不受仓库迁移影响，本次也无需重新部署。"
 ]},
 { date:"2026-12-12", ver:"v1.22.3", title:"云端状态不再误报异常：请求超时、错误分级与静默重试", items:[
 "给所有云端请求加超时：此前请求没有任何超时控制，网络一卡就一直挂着、界面看着像死掉；现在每个请求最多等 15 秒，超时立刻中止并进入自动重试退避。",
@@ -4133,7 +4134,7 @@ var SYNC_CATS = [
 { key:"journal", name:"班级日志", desc:"留言、历史归档", fields:["messages","archive"] },
 { key:"leave", name:"请假与考勤", desc:"请假记录", fields:["leaves"] },
 { key:"issues", name:"反馈看板", desc:"反馈、回复、解决状态", fields:["issues"] },
-{ key:"echo", name:"回声洞", desc:"激励语句、收藏、引用状态", fields:["quotes","favorites","quoteState"] },
+{ key:"echo", name:"回声洞", desc:"激励语句、收藏（当前显示哪一句只存本机，不参与同步）", fields:["quotes","favorites"] },
 { key:"settings", name:"班级设置", desc:"班级名称、高考日期、访客权限", fields:["settings","links"] }
 ];
 var QUOTES = [
@@ -4978,6 +4979,12 @@ function mergeStorePayload(localStore, incomingPayload){
   var ls = (L.settings && typeof L.settings === "object") ? L.settings : {};
   var rs = (out.settings && typeof out.settings === "object") ? out.settings : {};
   out.settings = Object.assign({}, ls, rs);
+  /* 回声洞当前显示的是哪一句（quoteState）属于「本机状态」，不跟随云端：
+     每台设备的首页可以各自停在不同语句上，避免一台设备翻页把其他设备的
+     首页也一起改掉。语句库 quotes 与收藏 favorites 仍照常合并同步。 */
+  if(L.quoteState && typeof L.quoteState === "object"){
+    out.quoteState = JSON.parse(JSON.stringify(L.quoteState));
+  }
   return out;
 }
 /* 反馈按 id 合并：只增不覆盖，冲突取 updatedAt 较新的一条；软删除(deletedAt)作为墓碑同步 */
@@ -5052,9 +5059,12 @@ function restoreDailySnapshot(idx, silent){
   var hit = list[idx];
   if(!hit || !hit.store) return false;
   var prevPwd = store.settings && store.settings.adminPassword;
+  /* 回声洞当前显示哪一句是本机状态，恢复数据时不该被旧快照带走 */
+  var prevQuote = store.quoteState ? JSON.parse(JSON.stringify(store.quoteState)) : null;
   cloudSuppress = true;
   store = normalize(JSON.parse(JSON.stringify(hit.store)));
   if(prevPwd && store.settings) store.settings.adminPassword = prevPwd;
+  if(prevQuote) store.quoteState = prevQuote;
   saveStore();
   cloudSuppress = false;
   cloudSnapLeaves = JSON.stringify(store.leaves || []);
@@ -5222,9 +5232,12 @@ function restoreRollbackSnapshot(idx, silent){
   var hit = list[idx];
   if(!hit || !hit.store) return false;
   var prevPwd = store.settings && store.settings.adminPassword;
+  /* 回声洞当前显示哪一句是本机状态，回滚数据时不该被旧快照带走 */
+  var prevQuote = store.quoteState ? JSON.parse(JSON.stringify(store.quoteState)) : null;
   cloudSuppress = true;
   store = normalize(JSON.parse(JSON.stringify(hit.store)));
   if(prevPwd && store.settings) store.settings.adminPassword = prevPwd;
+  if(prevQuote) store.quoteState = prevQuote;
   saveStore();
   cloudSuppress = false;
   cloudSnapLeaves = JSON.stringify(store.leaves || []);
@@ -5332,6 +5345,8 @@ var data;
 try { data = JSON.parse(JSON.stringify(store)); } catch(e){ return Promise.resolve(false); }
 if(data.settings) delete data.settings.adminPassword;
 if(data.settings) delete data.settings.display;
+/* 回声洞「当前显示哪一句」属于本机状态，不上传，避免影响其他设备的首页 */
+delete data.quoteState;
 var leavesNow = JSON.stringify(store.leaves || []);
 var messagesNow = JSON.stringify(store.messages || []);
 var touchGuest = role !== "admin" ||
@@ -5765,6 +5780,8 @@ return;
 var data = syncClone(payload);
 if(data.settings) delete data.settings.adminPassword;
 if(data.settings) delete data.settings.display;
+/* 回声洞「当前显示哪一句」属于本机状态，手动同步也不上传 */
+delete data.quoteState;
 syncBusy = true;
 $("syncGo").disabled = true;
 $("syncGo").textContent = "同步中…";
