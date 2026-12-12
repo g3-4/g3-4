@@ -3,6 +3,9 @@
 -- 默认管理员密码仍是 123；登录后在「设置」里修改。
 -- v1.21：网页端已移除内置的学生名单与教师名单，成员信息只存在于云端数据里；
 --        同时客户端增加了请求节流与失败退避，降低被反复刷新耗尽免费额度的风险。
+-- v1.22：云同步改为「服务端按 id 合并」（merge_records_jsonb），save_state 不再整份覆盖；
+--        客户端也做了同样的合并，并在应用云端数据前校验结构与记录数、保留本机回滚快照；
+--        新增「自动云同步」总开关，关闭后纯本地运行、不产生任何云端请求。
 --        注意（已知风险，按需求暂不处理）：publishable key 必须写在静态网页里，
 --        因此任何拿到网页源码的人都可能以 anon 身份读取 class_state.payload。
 --        这里保留只读 RLS 是为了不加访问码也能正常拉取数据；如需更严格的隔离，
@@ -64,16 +67,26 @@ as $$
   );
 $$;
 
--- 5) 反馈按 id 合并助手
---    并集去重；同一 id 取 updatedAt（或 createdAt）较新的一条；
---    replies 按 id 取并集；deletedAt 取最大值（软删除墓碑优先）；按 createdAt 倒序。
-create or replace function public.merge_issues_jsonb(p_cur jsonb, p_incoming jsonb)
+-- 5) 通用按 id 合并助手
+--    用于所有记录型集合（作业/提醒/调课/链接/留言/请假/学生/老师/快捷组/反馈…）。
+--    规则与客户端 mergeRecordList() 一致：
+--      · 按 id 取并集（任一端独有的记录都保留）；
+--      · 同一 id 冲突取 updatedAt（其次 createdAt/created）较新的一条；
+--      · 含 replies 的记录（反馈）按回复 id 取并集；
+--      · deletedAt 取最大值（软删除墓碑优先，删除可跨设备传播且不会复活）。
+--    参数 p_sort 为排序依据字段（默认 createdAt），p_desc 是否倒序。
+create or replace function public.merge_records_jsonb(
+  p_cur jsonb,
+  p_incoming jsonb,
+  p_sort text default 'createdAt',
+  p_desc boolean default true
+)
 returns jsonb
 language sql
 immutable
 set search_path = public, extensions, pg_temp
 as $$
-  with all_issues as (
+  with all_items as (
     select value as it from jsonb_array_elements(
       case when jsonb_typeof(p_cur) = 'array' then p_cur else '[]'::jsonb end
     )
@@ -83,8 +96,9 @@ as $$
     )
   ),
   valid as (
-    select it from all_issues
-    where jsonb_typeof(it) = 'object' and it ->> 'id' is not null and it ->> 'id' <> ''
+    select it from all_items
+    where jsonb_typeof(it) = 'object'
+      and it ->> 'id' is not null and it ->> 'id' <> ''
   ),
   keyed as (
     select it ->> 'id' as id, it from valid
@@ -94,7 +108,9 @@ as $$
     from (
       select distinct on (k.id, rr.it ->> 'id') k.id as id, rr.it as it
       from keyed k
-      cross join lateral jsonb_array_elements(coalesce(k.it -> 'replies', '[]'::jsonb)) rr(it)
+      cross join lateral jsonb_array_elements(
+        case when jsonb_typeof(k.it -> 'replies') = 'array' then k.it -> 'replies' else '[]'::jsonb end
+      ) rr(it)
       where jsonb_typeof(rr.it) = 'object' and rr.it ->> 'id' is not null
       order by k.id, rr.it ->> 'id', coalesce((rr.it ->> 'at')::bigint, 0) desc
     ) r
@@ -104,29 +120,127 @@ as $$
     select
       k.id,
       (select k2.it from keyed k2 where k2.id = k.id
-        order by coalesce((k2.it ->> 'updatedAt')::bigint, coalesce((k2.it ->> 'createdAt')::bigint, 0)) desc
+        order by coalesce((k2.it ->> 'updatedAt')::bigint,
+                          coalesce((k2.it ->> 'createdAt')::bigint,
+                                   coalesce((k2.it ->> 'created')::bigint, 0))) desc
         limit 1) as winner,
-      coalesce(max(coalesce((k.it ->> 'deletedAt')::bigint, 0)), 0) as del_at
+      coalesce(max(coalesce((k.it ->> 'deletedAt')::bigint, 0)), 0) as del_at,
+      bool_or(jsonb_typeof(k.it -> 'replies') = 'array') as has_replies
     from keyed k
     group by k.id
+  ),
+  prepared as (
+    select
+      g.id,
+      case when g.has_replies
+        then jsonb_set(
+               jsonb_set(g.winner, '{deletedAt}', to_jsonb(g.del_at), true),
+               '{replies}', coalesce(ru.replies, jsonb_build_array()), true)
+        else jsonb_set(g.winner, '{deletedAt}', to_jsonb(g.del_at), true)
+      end as it
+    from grouped g
+    left join replies_union ru on ru.id = g.id
   )
   select coalesce(
     jsonb_agg(
-      jsonb_set(
-        jsonb_set(g.winner, '{deletedAt}', to_jsonb(g.del_at), true),
-        '{replies}', coalesce(ru.replies, jsonb_build_array()), true
-      )
-      order by coalesce((g.winner ->> 'createdAt')::bigint, 0) desc
+      p.it
+      order by
+        case when p_desc then -coalesce((p.it ->> p_sort)::bigint, 0)
+             else coalesce((p.it ->> p_sort)::bigint, 0) end asc
     ),
     '[]'::jsonb
   )
-  from grouped g
-  left join replies_union ru on ru.id = g.id;
+  from prepared p;
 $$;
 
--- 6) 保存数据
---    role = admin：整份数据覆盖；反馈 issues 始终与云端按 id 合并，避免覆盖他人反馈
+-- 5b) 反馈专用合并（保留旧函数名，内部转调通用实现，兼容已部署的环境）
+create or replace function public.merge_issues_jsonb(p_cur jsonb, p_incoming jsonb)
+returns jsonb
+language sql
+immutable
+set search_path = public, extensions, pg_temp
+as $$
+  select public.merge_records_jsonb(p_cur, p_incoming, 'createdAt', true);
+$$;
+
+-- 5c) 删除墓碑合并：{集合名:{记录id:时间戳}}，同 id 取较晚的删除时间
+create or replace function public.merge_tombstones_jsonb(p_cur jsonb, p_incoming jsonb)
+returns jsonb
+language sql
+immutable
+set search_path = public, extensions, pg_temp
+as $$
+  with kinds as (
+    select jsonb_object_keys(case when jsonb_typeof(p_cur) = 'object' then p_cur else '{}'::jsonb end) as k
+    union
+    select jsonb_object_keys(case when jsonb_typeof(p_incoming) = 'object' then p_incoming else '{}'::jsonb end) as k
+  ),
+  per_kind as (
+    select kinds.k as k,
+           coalesce((
+             select jsonb_object_agg(ids.id, ids.ts)
+             from (
+               select key as id, max(value::text::bigint) as ts
+               from (
+                 select key, value from jsonb_each(case when jsonb_typeof(p_cur -> kinds.k) = 'object' then p_cur -> kinds.k else '{}'::jsonb end)
+                 union all
+                 select key, value from jsonb_each(case when jsonb_typeof(p_incoming -> kinds.k) = 'object' then p_incoming -> kinds.k else '{}'::jsonb end)
+               ) allv
+               where value::text ~ '^[0-9]+$'
+               group by key
+             ) ids
+           ), '{}'::jsonb) as v
+    from kinds
+  )
+  select coalesce(jsonb_object_agg(k, v), '{}'::jsonb) from per_kind;
+$$;
+
+-- 5d) 应用墓碑：从 payload 的各集合里剔除已删除的记录
+--     若记录自身的 updatedAt 晚于删除时间戳，说明删除后又被编辑过，保留该记录。
+create or replace function public.apply_tombstones_jsonb(p_payload jsonb)
+returns jsonb
+language plpgsql
+immutable
+set search_path = public, extensions, pg_temp
+as $$
+declare
+  res jsonb := p_payload;
+  tombs jsonb;
+  k text;
+  arr jsonb;
+begin
+  if p_payload is null or jsonb_typeof(p_payload) <> 'object' then
+    return p_payload;
+  end if;
+  tombs := p_payload -> 'deleted';
+  if tombs is null or jsonb_typeof(tombs) <> 'object' then
+    return res;
+  end if;
+  for k in select jsonb_object_keys(tombs) loop
+    arr := res -> k;
+    if jsonb_typeof(arr) = 'array' and jsonb_typeof(tombs -> k) = 'object' then
+      res := jsonb_set(
+        res,
+        array[k],
+        coalesce((
+          select jsonb_agg(t.it order by coalesce((t.it ->> 'createdAt')::bigint, 0) desc)
+          from jsonb_array_elements(arr) as t(it)
+          where (tombs -> k ->> (t.it ->> 'id')) is null
+             or coalesce((t.it ->> 'updatedAt')::bigint, 0) > coalesce((tombs -> k ->> (t.it ->> 'id'))::bigint, 0)
+        ), '[]'::jsonb),
+        true
+      );
+    end if;
+  end loop;
+  return res;
+end;
+$$;
+
+-- 6) 保存数据（服务端按 id 合并，不再整份覆盖）
+--    role = admin：以云端为底、叠加本次上传，再对每个集合按 id 合并（并集 + 墓碑优先）
 --    role = guest：只允许改 leaves / messages / issues，其余字段原样保留
+--    合并规则见 merge_records_jsonb()：任何一端独有的记录都会保留，
+--    删除通过 deletedAt / deleted 墓碑传播，所以多设备同时改数据不会再互相抹掉。
 create or replace function public.save_state(
   pwd text,
   role text,
@@ -146,6 +260,8 @@ declare
   leaves_val jsonb;
   messages_val jsonb;
   issues_val jsonb;
+  k text;
+  list_keys text[] := array['homeworks','reminders','swaps','links','quotes','birthdays','teachers','rosterGroups'];
 begin
   if data is null or jsonb_typeof(data) <> 'object' then
     raise exception 'data must be a json object';
@@ -165,37 +281,95 @@ begin
       raise exception 'invalid admin password';
     end if;
 
-    merged := data - 'adminPassword';
+    -- 以云端为底再叠加本次上传：云端独有的字段（如旧墓碑、归档）不会被整份上传丢掉
+    merged := coalesce(cur, '{}'::jsonb) || (data - 'adminPassword');
     if jsonb_typeof(merged -> 'settings') = 'object' then
       merged := jsonb_set(merged, '{settings}', (merged -> 'settings') - 'adminPassword', true);
     end if;
 
-    if not touch_guest then
-      merged := merged
-        || jsonb_build_object('leaves', coalesce(cur -> 'leaves', '[]'::jsonb))
-        || jsonb_build_object('messages', coalesce(cur -> 'messages', '[]'::jsonb));
-    end if;
+    -- 记录型集合逐个与云端按 id 合并：上传方独有的新增进来，云端独有的保留，删除用墓碑
+    foreach k in array list_keys loop
+      if jsonb_typeof(data -> k) = 'array' or jsonb_typeof(cur -> k) = 'array' then
+        merged := jsonb_set(
+          merged,
+          array[k],
+          public.merge_records_jsonb(coalesce(cur -> k, '[]'::jsonb), coalesce(data -> k, '[]'::jsonb)),
+          true
+        );
+      end if;
+    end loop;
 
-    -- 反馈始终按 id 合并，管理员整份上传也不会抹掉云端已有的反馈
-    merged := merged || jsonb_build_object(
-      'issues', public.merge_issues_jsonb(coalesce(cur -> 'issues', '[]'::jsonb), coalesce(data -> 'issues', '[]'::jsonb))
+    -- 谁改就并谁：请假与留言按 id 合并（touch_guest 只影响访客能否写，不再决定能否保留）
+    merged := jsonb_set(
+      merged,
+      '{leaves}',
+      public.merge_records_jsonb(coalesce(cur -> 'leaves', '[]'::jsonb),
+                                 coalesce(data -> 'leaves', coalesce(cur -> 'leaves', '[]'::jsonb))),
+      true
     );
+    merged := jsonb_set(
+      merged,
+      '{messages}',
+      public.merge_records_jsonb(coalesce(cur -> 'messages', '[]'::jsonb),
+                                 coalesce(data -> 'messages', coalesce(cur -> 'messages', '[]'::jsonb))),
+      true
+    );
+    -- 反馈始终按 id 合并，管理员整份上传也不会抹掉云端已有的反馈
+    merged := jsonb_set(
+      merged,
+      '{issues}',
+      public.merge_records_jsonb(coalesce(cur -> 'issues', '[]'::jsonb), coalesce(data -> 'issues', '[]'::jsonb)),
+      true
+    );
+    -- 收藏（字符串数组）与打卡名单（{日期:[id]}）取并集
+    if jsonb_typeof(data -> 'favorites') = 'array' or jsonb_typeof(cur -> 'favorites') = 'array' then
+      merged := jsonb_set(
+        merged,
+        '{favorites}',
+        coalesce((
+          select jsonb_agg(distinct v)
+          from (
+            select jsonb_array_elements_text(case when jsonb_typeof(cur -> 'favorites') = 'array' then cur -> 'favorites' else '[]'::jsonb end) as v
+            union
+            select jsonb_array_elements_text(case when jsonb_typeof(data -> 'favorites') = 'array' then data -> 'favorites' else '[]'::jsonb end) as v
+          ) s
+        ), '[]'::jsonb),
+        true
+      );
+    end if;
+    if jsonb_typeof(data -> 'expected') = 'object' or jsonb_typeof(cur -> 'expected') = 'object' then
+      merged := jsonb_set(
+        merged,
+        '{expected}',
+        coalesce(cur -> 'expected', '{}'::jsonb) || coalesce(data -> 'expected', '{}'::jsonb),
+        true
+      );
+    end if;
+    -- 删除墓碑并集：两端记录过的删除都保留，取较晚时间戳
+    merged := jsonb_set(
+      merged,
+      '{deleted}',
+      public.merge_tombstones_jsonb(cur -> 'deleted', data -> 'deleted'),
+      true
+    );
+    -- 应用墓碑：从各集合里剔除已删除的记录（删除能跨设备传播，不会被别的设备同步回来）
+    merged := public.apply_tombstones_jsonb(merged);
   else
     if jsonb_typeof(data -> 'leaves') = 'array' then
-      leaves_val := data -> 'leaves';
+      leaves_val := public.merge_records_jsonb(coalesce(cur -> 'leaves', '[]'::jsonb), data -> 'leaves');
     else
       leaves_val := coalesce(cur -> 'leaves', '[]'::jsonb);
     end if;
 
     if jsonb_typeof(data -> 'messages') = 'array' then
-      messages_val := data -> 'messages';
+      messages_val := public.merge_records_jsonb(coalesce(cur -> 'messages', '[]'::jsonb), data -> 'messages');
     else
       messages_val := coalesce(cur -> 'messages', '[]'::jsonb);
     end if;
 
     -- Issue 看板是共享反馈：按 id 合并（新增保留、删除用墓碑），不再整数组覆盖。
     if jsonb_typeof(data -> 'issues') = 'array' then
-      issues_val := public.merge_issues_jsonb(coalesce(cur -> 'issues', '[]'::jsonb), data -> 'issues');
+      issues_val := public.merge_records_jsonb(coalesce(cur -> 'issues', '[]'::jsonb), data -> 'issues');
     else
       issues_val := coalesce(cur -> 'issues', '[]'::jsonb);
     end if;
@@ -204,6 +378,14 @@ begin
       || jsonb_build_object('leaves', leaves_val)
       || jsonb_build_object('messages', messages_val)
       || jsonb_build_object('issues', issues_val);
+    -- 访客删除的请假 / 留言同样用墓碑传播
+    merged := jsonb_set(
+      merged,
+      '{deleted}',
+      public.merge_tombstones_jsonb(cur -> 'deleted', data -> 'deleted'),
+      true
+    );
+    merged := public.apply_tombstones_jsonb(merged);
   end if;
 
   update public.class_state
@@ -245,6 +427,11 @@ $$;
 revoke all on function public.check_admin(text) from public;
 revoke all on function public.save_state(text, text, jsonb, boolean) from public;
 revoke all on function public.change_admin_pwd(text, text) from public;
+-- 合并用的辅助函数只在服务端内部调用，不开放给客户端
+revoke all on function public.merge_records_jsonb(jsonb, jsonb, text, boolean) from public, anon, authenticated;
+revoke all on function public.merge_issues_jsonb(jsonb, jsonb) from public, anon, authenticated;
+revoke all on function public.merge_tombstones_jsonb(jsonb, jsonb) from public, anon, authenticated;
+revoke all on function public.apply_tombstones_jsonb(jsonb) from public, anon, authenticated;
 
 grant execute on function public.check_admin(text) to anon, authenticated;
 grant execute on function public.save_state(text, text, jsonb, boolean) to anon, authenticated;

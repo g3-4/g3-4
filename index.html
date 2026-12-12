@@ -847,6 +847,18 @@ background:#fffdfa;cursor:pointer;transition:.16s;
 .sync-download b{color:#b06e4f;font-weight:800}
 .sync-local b{color:#4e8c74}
 .sync-local i{font-style:normal;flex-basis:100%;font-size:calc(10px * var(--fs));font-weight:600}
+.sync-auto-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;padding:9px 11px;border:1px solid #d9e8dd;border-radius:11px;background:#f6fbf7;font-size:calc(11px * var(--fs));color:#6d7f72;font-weight:650}
+.sync-auto-row .sync-switch{display:inline-flex;align-items:center;gap:7px;font-weight:800;color:#3f6b52;cursor:pointer;user-select:none}
+.sync-auto-row .sync-switch input{width:15px;height:15px;accent-color:#57a377;cursor:pointer}
+.sync-auto-row i{font-style:normal;flex-basis:100%;font-size:calc(10.2px * var(--fs));font-weight:600;color:#8b9a90}
+.sync-alert{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding:9px 11px;border:1px solid #f2d3d3;border-radius:11px;background:#fff6f6;font-size:calc(10.8px * var(--fs));line-height:1.6;color:#b4585f;font-weight:650}
+.sync-alert b{color:#b23f47;font-weight:800}
+.sync-alert span{flex:1;min-width:140px}
+.sync-alert .btn-sm{padding:5px 10px;font-size:calc(10.6px * var(--fs))}
+.sync-daily{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding:9px 11px;border:1px solid #dbe6f2;border-radius:11px;background:#f5f9fd;font-size:calc(10.8px * var(--fs));line-height:1.6;color:#5f7b96;font-weight:650}
+.sync-daily b{color:#3f6299;font-weight:800}
+.sync-daily span{flex:1;min-width:140px}
+.sync-daily .btn-sm{padding:5px 10px;font-size:calc(10.6px * var(--fs))}
 .sync-warn{margin-top:10px;padding:9px 11px;border-radius:11px;background:#fff9f2;border:1px dashed #f0d8c7;font-size:calc(10.8px * var(--fs));line-height:1.6;color:#b07b5d;font-weight:650}
 .sync-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
 @media (max-width:600px){
@@ -3751,6 +3763,17 @@ function homeworkVisibleOn(h, date){
  return h.date <= date && end >= date;
 }
 var CHANGELOG = [
+{ date:"2026-12-12", ver:"v1.22", title:"云同步改为合并写入、异常保护与自动同步开关", items:[
+"云同步改为「按 id 合并」：云端写回和拉取都不再整份覆盖，作业、提醒、调课、链接、回声洞、生日、教师、分组、请假、留言、反馈逐条按 id 并集合并，冲突取更新时间较新的一条，任何一端独有的记录都会保留。这是此前「每天数据随时消失」的主因。",
+"服务端同样合并：`supabase-schema.sql` 新增通用函数 `merge_records_jsonb(cur, incoming, sort, desc)`，`save_state` 的管理员与访客分支都改为逐集合合并，多设备 / 多角色同时编辑不再互相覆盖。**需管理员在 Supabase SQL Editor 重新整段运行 `supabase-schema.sql` 才会生效。**",
+"删除改为「墓碑」同步：单条删除除了从本机移除，还会记录一条删除标记（`store.deleted`，形如 `{集合名:{记录id:删除时间}}`），随数据一起同步，避免别的设备把已删的作业、提醒、链接、留言等又同步回来复活；删除后又被编辑过的记录会保留（编辑时间晚于删除时间）。墓碑体积很小、只增不减。",
+"同步异常保护：应用云端数据前先校验结构（缺关键字段、字段类型不对直接拒绝），合并后若记录数明显减少（超过 20% 且相差 3 条以上）也判定为异常并放弃本次数据；异常时本机数据保持不动。",
+"回滚快照：每次成功应用云端数据前，自动在本机保留最多 3 份合并前快照（单份超过约 700KB 或总量过大时自动少存，避免占满浏览器存储），同步设置里出现异常提示时可点「恢复到上一次同步前」一键还原；另外每天首次打开会自动存一份「每日快照」，本机备份程序和云端同时失效时也能找回。",
+"新增「自动云同步」总开关（设置 → 同步设置）：关闭后停止定时轮询与自动上传，数据只在本机处理，仍可点「手动云同步」临时同步一次；开关状态保存在本机。",
+"修复自动登录只能维持一次：此前恢复身份后会把「记住登录」标记立刻删掉，导致下一次刷新就要重新登录；现在标记长期保留，只有主动切换身份或取消勾选才会清除。另外自动以管理员身份进入时会自动带上本机保存的管理员密码，否则自动登录后只能拉取、不能上传。",
+"同步设置与云同步状态增加「已关闭（纯本地）」显示，拉取 / 上传的界面文案按合并语义更新。",
+"README.md 同步本次迭代记录。"
+]},
 { date:"2026-12-06", ver:"v1.21.2", title:"快捷组单选、日志统计面板与用量账单省钱显示", items:[
 "应到点名「快捷组」优化：点分组后只勾选该组成员，其他成员全部取消；分组在设置后自动保存到本地 localStorage，并随班级数据一起同步到云端（手动同步的「学生与教师」分类里也能看到分组数量）。",
 "班级日志新增「统计信息」按钮（位于「导出日志」左侧）：点击展开统计面板，可在「本日 / 本周 / 本月 / 累计」之间切换。面板包含作业项数、作业总时长、请假人次、事务总数四项汇总；各科作业时长的条形图与对比表格；作业时长趋势折线图（本周按周一到周日、本月按周、累计按月）；以及「事务最多的一天」「生日最多的月份」「最卷学科」「周末作业占比」等趣味统计，并附一句随机的小句子。",
@@ -4355,19 +4378,22 @@ for(var rj=0;rj<roots.length;rj++){ roots[rj].setAttribute("data-skin", skin); r
 }
 } catch(e){}
 }
-/* 自动云同步偏好：智能同步 / 本地覆盖 / 云端覆盖 */
+/* 自动云同步偏好：总开关 / 同步间隔 / 策略 */
 var SYNC_PREFS_KEY = "gaoer3_sync_prefs_v1";
-var syncPrefs = { intervalSec:120, strategy:"smart" };
+var syncPrefs = { auto:true, intervalSec:120, strategy:"smart" };
 try {
 var rawSyncPrefs = window.localStorage.getItem(SYNC_PREFS_KEY);
 if(rawSyncPrefs){
 var parsedSyncPrefs = JSON.parse(rawSyncPrefs);
 if(parsedSyncPrefs && typeof parsedSyncPrefs === "object"){
+syncPrefs.auto = parsedSyncPrefs.auto === false ? false : true;
 syncPrefs.intervalSec = Math.min(3600, Math.max(10, Number(parsedSyncPrefs.intervalSec) || 120));
 syncPrefs.strategy = ["smart","local","cloud"].indexOf(parsedSyncPrefs.strategy) >= 0 ? parsedSyncPrefs.strategy : "smart";
 }
 }
 } catch(e){}
+/* 云同步是否启用（总开关关闭 → 纯本地运行，不产生任何云端请求） */
+function cloudAutoOn(){ return CLOUD_ON && syncPrefs.auto !== false; }
 function saveSyncPrefs(){
 try { window.localStorage.setItem(SYNC_PREFS_KEY, JSON.stringify(syncPrefs)); } catch(e){}
 }
@@ -4448,6 +4474,7 @@ homeworks: [], birthdays: defaultStudents(), teachers: [], links: defaultLinks()
 expected: {},
 rosterGroups: [],
 favorites: [], archive: {}, quotes: defaultQuotes(),
+deleted: {},
 quoteState: { date:"", index:0, manual:-1 }
 };
 }
@@ -4469,6 +4496,16 @@ obj.settings.className = "高三(4)班";
 if(!obj.settings.classShort || obj.settings.classShort === "3") obj.settings.classShort = "4";
 ["homeworks","birthdays","leaves","reminders","messages","favorites","teachers","issues","swaps","rosterGroups"].forEach(function(k){
 obj[k] = Array.isArray(obj[k]) ? obj[k] : [];
+});
+/* 删除墓碑：{集合名:{记录id:删除时间戳}}，用于跨设备传播删除 */
+if(!obj.deleted || typeof obj.deleted !== "object" || Array.isArray(obj.deleted)) obj.deleted = {};
+Object.keys(obj.deleted).forEach(function(kind){
+var m = obj.deleted[kind];
+if(!m || typeof m !== "object" || Array.isArray(m)){ delete obj.deleted[kind]; return; }
+Object.keys(m).forEach(function(id){
+var t = Number(m[id]) || 0;
+if(t > 0) m[id] = t; else delete m[id];
+});
 });
 if(!Array.isArray(obj.links)) obj.links = defaultLinks();
 obj.messages.forEach(function(m, i){
@@ -4664,6 +4701,169 @@ return "云端备份功能未就绪，请重新运行最新 supabase-schema.sql 
 }
 return s;
 }
+/* ========== 删除墓碑（让"删除"能跨设备传播，且合并时不会复活） ==========
+   store.deleted = { homeworks:{id:时间戳}, reminders:{...}, ... }
+   记录被删后从数组移除（渲染代码无需改动），同时在此留一个墓碑；
+   合并时：墓碑取并集（时间取较晚者），并从合并结果里剔除已删除的记录；
+   若某条记录在删除之后又被编辑（updatedAt 晚于墓碑），则视为重新创建，保留。
+   ========== 删除墓碑：说明结束 ========== */
+function tombMap(kind){
+  if(!store.deleted || typeof store.deleted !== "object" || Array.isArray(store.deleted)) store.deleted = {};
+  if(!store.deleted[kind] || typeof store.deleted[kind] !== "object" || Array.isArray(store.deleted[kind])) store.deleted[kind] = {};
+  return store.deleted[kind];
+}
+/* 标记删除：kind 为集合名，id 为记录 id */
+function markDeleted(kind, id){
+  if(!kind || !id) return;
+  tombMap(kind)[String(id)] = Date.now();
+}
+/* 合并两边的墓碑：每个 kind/id 取较晚的时间 */
+function mergeTombstones(a, b){
+  var out = {};
+  [a, b].forEach(function(src){
+    if(!src || typeof src !== "object" || Array.isArray(src)) return;
+    Object.keys(src).forEach(function(kind){
+      var m = src[kind];
+      if(!m || typeof m !== "object" || Array.isArray(m)) return;
+      if(!out[kind]) out[kind] = {};
+      Object.keys(m).forEach(function(id){
+        var t = Number(m[id]) || 0;
+        if(!out[kind][id] || t > out[kind][id]) out[kind][id] = t;
+      });
+    });
+  });
+  return out;
+}
+/* 按墓碑剔除已删除记录（删除之后又被编辑的保留） */
+function applyTombstones(list, tomb){
+  if(!Array.isArray(list)) return [];
+  if(!tomb || typeof tomb !== "object") return list;
+  return list.filter(function(it){
+    if(!it || !it.id) return true;
+    var t = Number(tomb[String(it.id)]) || 0;
+    if(!t) return true;
+    var stamp = Number(it.updatedAt) || Number(it.createdAt) || Number(it.created) || 0;
+    return stamp > t;   /* 删除后又被编辑过 → 认为是重新添加 */
+  });
+}
+/* ========== 通用按 id 归并（云端同步不再整份覆盖，改为两库合并） ==========
+   规则：
+   1) 两边记录按 id 取并集，任何一端独有的记录都保留，不会因另一端为空而消失；
+   2) 同一 id 冲突时取「较新」的一条：先比 updatedAt，再比 createdAt/created，都没有则保留本机；
+   3) deletedAt 取两边最大值 —— 软删除墓碑优先，删除能跨设备传播，且不会因合并复活；
+   4) 旧数据没有 id 的，用内容指纹补一个稳定 id，保证每次合并算出同一个 id，不会重复堆积。
+   ========== 通用按 id 归并：说明结束 ========== */
+function mergeStampOf(it){
+  if(!it || typeof it !== "object") return 0;
+  return Number(it.updatedAt) || Number(it.createdAt) || Number(it.created) || 0;
+}
+function mergeFingerprintId(it){
+  var fp = [it.date || "", it.subject || "", it.name || "", it.title || "", it.text || "", it.time || "", it.who || ""].join("|");
+  var h = 0;
+  for(var i = 0; i < fp.length; i++){ h = (h * 31 + fp.charCodeAt(i)) | 0; }
+  return "auto_" + (h >>> 0).toString(36);
+}
+function mergeItemId(it){
+  if(!it || typeof it !== "object") return "";
+  if(it.id) return String(it.id);
+  return mergeFingerprintId(it);
+}
+/* 通用列表合并：local（本机）与 incoming（云端）按 id 归并，返回并集 */
+function mergeRecordList(local, incoming){
+  var map = {}, order = [];
+  function add(it){
+    if(!it || typeof it !== "object") return;
+    var id = mergeItemId(it);
+    if(!id) return;
+    var prev = map[id];
+    if(!prev){
+      var copy = JSON.parse(JSON.stringify(it));
+      copy.id = id;
+      map[id] = copy;
+      order.push(id);
+      return;
+    }
+    var pt = mergeStampOf(prev), nt = mergeStampOf(it);
+    var win = nt > pt ? it : prev;
+    var merged = JSON.parse(JSON.stringify(win));
+    merged.id = id;
+    /* 反馈回复取并集，避免任一端的回复被整条覆盖丢失 */
+    if(Array.isArray(prev.replies) || Array.isArray(it.replies)){
+      merged.replies = mergeIssueReplies(prev.replies, it.replies);
+    }
+    /* 墓碑：任一端删除过就保持删除，且时间戳取较晚者 */
+    merged.deletedAt = Math.max(Number(prev.deletedAt) || 0, Number(it.deletedAt) || 0);
+    merged.updatedAt = Math.max(pt, nt);
+    map[id] = merged;
+  }
+  (local || []).forEach(add);
+  (incoming || []).forEach(add);
+  return order.map(function(id){ return map[id]; });
+}
+/* 字符串数组并集（常用链接的收藏等） */
+function mergeStringList(a, b){
+  var seen = {}, out = [];
+  (a || []).concat(b || []).forEach(function(t){
+    t = String(t == null ? "" : t);
+    if(t && !seen[t]){ seen[t] = 1; out.push(t); }
+  });
+  return out;
+}
+/* 按日期键的「成员名单」合并（expected: {date:[ids]}） */
+function mergeDateMapList(a, b){
+  var out = {};
+  Object.keys(a || {}).concat(Object.keys(b || {})).forEach(function(d){
+    if(out[d]) return;
+    out[d] = mergeStringList(Array.isArray(a && a[d]) ? a[d] : [], Array.isArray(b && b[d]) ? b[d] : []);
+  });
+  return out;
+}
+/* 归档（archive: {date:snapshot}）合并：同一日期取内容更全的一份 */
+function mergeArchive(a, b){
+  var out = {};
+  Object.keys(a || {}).concat(Object.keys(b || {})).forEach(function(d){ out[d] = 1; });
+  var res = {};
+  Object.keys(out).forEach(function(d){
+    var A = a && a[d], B = b && b[d];
+    function weight(x){
+      if(!x) return -1;
+      var n = 0;
+      if(Array.isArray(x.messages)) n += x.messages.length;
+      if(Array.isArray(x.homeworks)) n += x.homeworks.length;
+      return n;
+    }
+    res[d] = weight(B) > weight(A) ? B : (weight(A) >= 0 ? A : B);
+  });
+  return res;
+}
+/* 云端载荷 → 与本机合并后的 store 数据（不修改入参） */
+function mergeStorePayload(localStore, incomingPayload){
+  if(!incomingPayload || typeof incomingPayload !== "object" || Array.isArray(incomingPayload)) return null;
+  var out = JSON.parse(JSON.stringify(incomingPayload));
+  var listFields = ["homeworks","birthdays","teachers","leaves","reminders","messages","issues","swaps","links","quotes","rosterGroups"];
+  var L = localStore || {};
+  listFields.forEach(function(k){
+    var lTotal = Array.isArray(L[k]) ? L[k] : null;
+    var rTotal = Array.isArray(out[k]) ? out[k] : null;
+    /* 两边都没有这个数组字段就跳过，避免凭空造出空数组覆盖默认值 */
+    if(!lTotal && !rTotal) return;
+    out[k] = mergeRecordList(lTotal || [], rTotal || []);
+  });
+  out.favorites = mergeStringList(L.favorites, out.favorites);
+  out.expected = mergeDateMapList(L.expected, out.expected);
+  out.archive = mergeArchive(L.archive, out.archive);
+  /* 墓碑：两边并集，然后从合并结果中剔除已删除的记录（删除能跨设备传播） */
+  var tombs = mergeTombstones(L.deleted, out.deleted);
+  out.deleted = tombs;
+  listFields.forEach(function(k){
+    if(Array.isArray(out[k])) out[k] = applyTombstones(out[k], tombs[k]);
+  });
+  /* settings：云端为准，但本机独有的非空键补齐（密码只在合并后由调用方处理） */
+  var ls = (L.settings && typeof L.settings === "object") ? L.settings : {};
+  var rs = (out.settings && typeof out.settings === "object") ? out.settings : {};
+  out.settings = Object.assign({}, ls, rs);
+  return out;
+}
 /* 反馈按 id 合并：只增不覆盖，冲突取 updatedAt 较新的一条；软删除(deletedAt)作为墓碑同步 */
 function mergeIssueReplies(a, b){
 var out = [];
@@ -4699,28 +4899,180 @@ var out = Object.keys(map).map(function(k){ return map[k]; });
 out.sort(function(a, b){ return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0); });
 return out;
 }
+/* ===== 云端数据异常保护：应用前校验 + 本机可回滚快照 ===== */
+var CLOUD_ROLLBACK_KEY = "gaoer3_cloud_rollback_v1";
+var CLOUD_ROLLBACK_MAX = 3;
+var cloudAnomaly = "";
+/* ===== 每日本机快照：云端与本机备份程序同时失效时，仍能从浏览器存储里找回 =====
+   每天第一次打开页面时存一份当天快照（最多保留 5 天），与主数据分开存放。 */
+var DAILY_SNAP_KEY = "gaoer3_daily_snap_v1";
+var DAILY_SNAP_MAX = 5;
+var DAILY_SNAP_MAX_BYTES = 700000;
+function saveDailySnapshot(){
+  try{
+    var today = todayStr();
+    var list = [];
+    try{ list = JSON.parse(window.localStorage.getItem(DAILY_SNAP_KEY) || "[]") || []; }catch(e1){ list = []; }
+    if(list.length && list[0] && list[0].date === today) return false;   /* 今天已经存过 */
+    var body = JSON.stringify(store);
+    if(typeof body !== "string" || body.length > DAILY_SNAP_MAX_BYTES) return false;
+    list.unshift({ date: today, at: Date.now(), store: JSON.parse(body) });
+    while(list.length > DAILY_SNAP_MAX) list.pop();
+    window.localStorage.setItem(DAILY_SNAP_KEY, JSON.stringify(list));
+    return true;
+  }catch(e){
+    return false;
+  }
+}
+function readDailySnapshots(){
+  try{
+    var list = JSON.parse(window.localStorage.getItem(DAILY_SNAP_KEY) || "[]");
+    return Array.isArray(list) ? list : [];
+  }catch(e){ return []; }
+}
+/* 从每日快照恢复（idx=0 为最近一份） */
+function restoreDailySnapshot(idx, silent){
+  var list = readDailySnapshots();
+  var hit = list[idx];
+  if(!hit || !hit.store) return false;
+  var prevPwd = store.settings && store.settings.adminPassword;
+  cloudSuppress = true;
+  store = normalize(JSON.parse(JSON.stringify(hit.store)));
+  if(prevPwd && store.settings) store.settings.adminPassword = prevPwd;
+  saveStore();
+  cloudSuppress = false;
+  cloudSnapLeaves = JSON.stringify(store.leaves || []);
+  cloudSnapMessages = JSON.stringify(store.messages || []);
+  renderPage();
+  if(!silent) toast("已从「" + hit.date + "」的每日快照恢复", "🗂️");
+  return true;
+}
+/* 时间戳 → 「12-12 19:04」 */
+function fmtClock(ts){
+  var d = new Date(Number(ts) || 0);
+  if(isNaN(d.getTime())) return "—";
+  return pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+}
+/* 记录总数（用于判断云端载荷是否"异常缩水"） */
+function storeRecordCount(s){
+  if(!s) return 0;
+  var keys = ["homeworks","birthdays","teachers","links","leaves","reminders","messages","issues","swaps","rosterGroups","quotes"];
+  var n = 0;
+  keys.forEach(function(k){ if(Array.isArray(s[k])) n += s[k].length; });
+  return n;
+}
+/* 校验云端载荷是否可用；返回 {ok, reason} */
+function cloudPayloadCheck(payload){
+  if(!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return { ok:false, reason:"云端返回的数据格式不正确（不是对象）" };
+  }
+  var known = ["settings","homeworks","birthdays","leaves","reminders","messages","issues","archive"];
+  var hit = 0;
+  known.forEach(function(k){ if(k in payload) hit++; });
+  if(hit === 0){
+    return { ok:false, reason:"云端数据缺少关键字段，可能是空记录或旧版结构" };
+  }
+  /* 关键集合必须存在且是数组（缺字段说明结构异常，但可以合并，只是要提示） */
+  var critical = ["homeworks","birthdays","leaves","messages"];
+  for(var i = 0; i < critical.length; i++){
+    var k = critical[i];
+    if(k in payload && !Array.isArray(payload[k])){
+      return { ok:false, reason:"云端字段 " + k + " 格式异常（不是数组）" };
+    }
+  }
+  return { ok:true, reason:"" };
+}
+/* 把本机当前数据压入回滚栈（最多保留 3 份）；snapStore 省略时取当前 store。
+   快照与主数据共用 localStorage 配额（通常 5MB），所以先用体积门槛挡住过大的快照，
+   避免快照把配额占满导致主数据存不进去。 */
+var CLOUD_ROLLBACK_MAX_BYTES = 700000;
+function pushRollbackSnapshot(reason, snapStore){
+  try{
+    var list = [];
+    try{ list = JSON.parse(window.localStorage.getItem(CLOUD_ROLLBACK_KEY) || "[]") || []; }catch(e1){ list = []; }
+    var target = snapStore || store;
+    var body = JSON.stringify(target);
+    if(typeof body !== "string" || body.length > CLOUD_ROLLBACK_MAX_BYTES){
+      /* 数据太大就不存快照，只保留原因，避免挤占主数据空间 */
+      return false;
+    }
+    list.unshift({ at: Date.now(), reason: String(reason || ""), store: JSON.parse(body) });
+    while(list.length > CLOUD_ROLLBACK_MAX && list.length > 1) list.pop();
+    var text = JSON.stringify(list);
+    /* 超过 1.2MB 就只保留最近一份 */
+    while(list.length > 1 && text.length > 1200000){
+      list.pop();
+      text = JSON.stringify(list);
+    }
+    window.localStorage.setItem(CLOUD_ROLLBACK_KEY, text);
+    return true;
+  }catch(e){
+    return false;
+  }
+}
+function readRollbackSnapshots(){
+  try{ return JSON.parse(window.localStorage.getItem(CLOUD_ROLLBACK_KEY) || "[]") || []; }catch(e){ return []; }
+}
+/* 从回滚栈恢复：idx=0 为最近一次 */
+function restoreRollbackSnapshot(idx, silent){
+  var list = readRollbackSnapshots();
+  var hit = list[idx];
+  if(!hit || !hit.store) return false;
+  var prevPwd = store.settings && store.settings.adminPassword;
+  cloudSuppress = true;
+  store = normalize(JSON.parse(JSON.stringify(hit.store)));
+  if(prevPwd && store.settings) store.settings.adminPassword = prevPwd;
+  saveStore();
+  cloudSuppress = false;
+  cloudSnapLeaves = JSON.stringify(store.leaves || []);
+  cloudSnapMessages = JSON.stringify(store.messages || []);
+  renderPage();
+  if(!silent) toast("已恢复到 " + fmtClock(hit.at) + " 的本机数据", "↩️");
+  return true;
+}
 function cloudApplyPayload(payload, rev){
-if(!payload || typeof payload !== "object" || Array.isArray(payload)) return false;
-var prevIssues = Array.isArray(store.issues) ? store.issues : [];
-var prevPwd = store.settings && store.settings.adminPassword;
-cloudSuppress = true;
-store = normalize(payload);
-if(store.settings) delete store.settings.display;
-loadUiPrefs();
-applyUiPrefs();
-/* 反馈按 id 合并：新反馈增加进来，旧反馈不会被整数组覆盖；旧版 SQL 没有 issues 时保留本机 */
-store.issues = mergeIssues(prevIssues, Array.isArray(payload.issues) ? payload.issues : []);
-store.issues = normalize({ settings:{}, issues:store.issues }).issues;
-/* 管理员密码只保存在本机，云端载荷不含密码 */
-if(prevPwd && store.settings) store.settings.adminPassword = prevPwd;
-else if(store.settings) delete store.settings.adminPassword;
-saveStore();
-cloudSuppress = false;
-cloudRev = Math.max(cloudRev, Number(rev) || 0);
-cloudSnapLeaves = JSON.stringify(store.leaves || []);
-cloudSnapMessages = JSON.stringify(store.messages || []);
-renderPage();
-return true;
+  var check = cloudPayloadCheck(payload);
+  if(!check.ok){
+    cloudLastError = check.reason;
+    cloudAnomaly = check.reason;
+    /* 数据不动，只记录异常，交由 UI 提示 */
+    return false;
+  }
+  var prevPwd = store.settings && store.settings.adminPassword;
+  /* 应用前先存一份本机快照，出问题可一键回滚 */
+  var prevCount = storeRecordCount(store);
+  var prevStore = JSON.parse(JSON.stringify(store));
+  var merged = mergeStorePayload(store, payload);
+  if(!merged){
+    cloudAnomaly = "云端数据无法合并";
+    return false;
+  }
+  cloudSuppress = true;
+  store = normalize(merged);
+  if(store.settings) delete store.settings.display;
+  loadUiPrefs();
+  applyUiPrefs();
+  /* 管理员密码只保存在本机，云端载荷不含密码 */
+  if(prevPwd && store.settings) store.settings.adminPassword = prevPwd;
+  else if(store.settings) delete store.settings.adminPassword;
+  var nextCount = storeRecordCount(store);
+  /* 合并后记录数明显少于本机（>20% 且相差 >3 条）→ 视为异常，回滚到合并前 */
+  if(prevCount > 8 && nextCount < Math.ceil(prevCount * 0.8) && (prevCount - nextCount) > 3){
+    /* 必须把 store 还原，否则本地数据已经被这份异常云端数据覆盖了 */
+    store = prevStore;
+    cloudSuppress = false;
+    cloudAnomaly = "合并后记录数异常减少（" + prevCount + " → " + nextCount + "），已放弃本次云端数据";
+    return false;
+  }
+  if(prevCount > 0) pushRollbackSnapshot("云端合并前（rev " + (Number(rev) || 0) + "）", prevStore);
+  saveStore();
+  cloudSuppress = false;
+  cloudRev = Math.max(cloudRev, Number(rev) || 0);
+  cloudSnapLeaves = JSON.stringify(store.leaves || []);
+  cloudSnapMessages = JSON.stringify(store.messages || []);
+  cloudAnomaly = "";
+  renderPage();
+  return true;
 }
 function cloudPull(force){
 if(!CLOUD_ON) return Promise.resolve(null);
@@ -4820,7 +5172,7 @@ return false;
 });
 }
 function scheduleCloudPush(){
-if(!CLOUD_ON) return;
+if(!cloudAutoOn()) return;
 cloudDirty = true;
 if(cloudTimer) clearTimeout(cloudTimer);
 cloudTimer = setTimeout(function(){
@@ -4830,7 +5182,7 @@ cloudPush(false);
 }
 var cloudAutoTimer = null;
 function autoCloudTick(){
-  if(!CLOUD_ON || !currentRole || document.hidden || syncBusy || syncDialogVisible()) return;
+  if(!cloudAutoOn() || !currentRole || document.hidden || syncBusy || syncDialogVisible()) return;
   cloudFetchState().then(function(r){
     if(!r || !currentRole || syncBusy || syncDialogVisible()) return;
     var localAt = Number(syncMeta.localAt || 0);
@@ -4861,7 +5213,7 @@ function autoCloudTick(){
 function restartCloudAuto(){
   if(cloudAutoTimer) clearTimeout(cloudAutoTimer);
   cloudAutoTimer = null;
-  if(!CLOUD_ON || syncDialogVisible()) return;
+  if(!cloudAutoOn() || syncDialogVisible()) return;
   cloudAutoTimer = setTimeout(function(){
     cloudAutoTimer = null;
     autoCloudTick();
@@ -4878,7 +5230,7 @@ window.addEventListener("online", function(){
 if(currentRole) autoCloudTick();
 });
 window.addEventListener("pagehide", function(){
-if(currentRole && cloudDirty) cloudPush(false);
+if(currentRole && cloudDirty && cloudAutoOn()) cloudPush(false);
 });
 }
 function syncFootHtml(){
@@ -4887,6 +5239,9 @@ var cloudText = "";
 var dot = "off";
 if(!CLOUD_ON){
 cloudText = "未启用";
+} else if(!cloudAutoOn()){
+cloudText = "已关闭（纯本地）";
+dot = "off";
 } else if(syncMeta.cloudAt){
 cloudText = fmtSyncTime(syncMeta.cloudAt);
 dot = cloudLastError ? "err" : "ok";
@@ -4909,6 +5264,8 @@ if(el) el.innerHTML = syncFootHtml();
 function syncStateText(){
 var local = syncMeta.localAt ? fmtSyncTime(syncMeta.localAt) : "尚未保存";
 var cloud = syncMeta.cloudAt ? fmtSyncTime(syncMeta.cloudAt) : "尚未同步";
+if(!CLOUD_ON) return "本地 " + local + " · 云端未启用";
+if(!cloudAutoOn()) return "本地 " + local + " · 自动云同步已关闭（纯本地）";
 return "本地 " + local + " · 云端 " + cloud;
 }
 function cloudSyncNow(){
@@ -5007,8 +5364,8 @@ return ["leave", "journal", "issues"].indexOf(cat.key) >= 0;
 }
 function syncDirText(){
 return syncDir === "up"
-? "以本地数据为准：勾选的分类从本机写入云端；未勾选分类保留云端原样。默认方案。"
-: "以云端数据为准：勾选的分类从云端写入本机；未勾选分类保留本机原样。此操作不可撤销。";
+? "以本地数据为准：勾选的分类从本机写入云端（服务端按 id 合并，云端独有的记录仍会保留）；未勾选分类保留云端原样。默认方案。"
+: "以云端数据为准：勾选的分类从云端合并写入本机（按 id 合并，本机独有的记录仍会保留）；未勾选分类保留本机原样。合并前会自动留一份本机快照，可在同步设置里回滚。";
 }
 function renderSyncModal(){
 var dirBtns = document.querySelectorAll("#syncDir button");
@@ -5342,8 +5699,14 @@ window.localStorage.removeItem(REMEMBER_KEY);
 function restoreRememberedRole(){
 var role = "";
 try{ role = window.localStorage.getItem(REMEMBER_KEY) || ""; }catch(e){}
+/* 记住登录要「长期保留」，不能在恢复后删除 key，否则自动登录只能维持一次 */
 if(role === "guest" || role === "admin" || role === "screen"){
-try{ window.localStorage.removeItem(REMEMBER_KEY); }catch(e){}
+/* 自动以管理员身份进入时，云端上传需要密码；本机 settings 存着上次的管理员密码，
+   直接拿来用，否则自动登录后只能拉取不能上传，本机修改永远传不到云端。 */
+if(role === "admin" && !cloudPwd){
+var localPwd = String((store && store.settings && store.settings.adminPassword) || "");
+if(localPwd) cloudPwd = localPwd;
+}
 loginAs(role);
 }
 }
@@ -6895,6 +7258,7 @@ var hit = null;
 (store.rosterGroups || []).forEach(function(g){ if(g.id === rosterGroupEditId) hit = g; });
 if(!hit) return;
 if(!window.confirm("删除分组「" + hit.name + "」？组员档案不会被删除。")) return;
+markDeleted("rosterGroups", rosterGroupEditId);
 store.rosterGroups = store.rosterGroups.filter(function(g){ return g.id !== rosterGroupEditId; });
 commit();
 closeRosterGroupEditor();
@@ -7240,6 +7604,7 @@ function saveSwap(){
 }
 function delSwap(id){
 if(!canEdit("remind")){ editGuard("remind"); return; }
+markDeleted("swaps", id);
 store.swaps = store.swaps.filter(function(s){ return s.id !== id; });
 commit();
 toast("调课记录已删除", "🔁");
@@ -7864,11 +8229,12 @@ if(!name) return toast("请填写链接名称", "🔗");
 if(!url) return toast("请填写链接地址", "🔗");
 if(!/^https?:\/\//i.test(url)) url = "https://" + url;
 try{ new URL(url); }catch(e){ return toast("链接格式不正确", "🔗"); }
-store.links.push({ id:uid(), name:name, url:url });
+store.links.push({ id:uid(), name:name, url:url, createdAt:Date.now() });
 commit(); skipDraft = true; renderPage(); toast("已添加常用链接", "🔗");
 }
 function delLink(id){
 if(!editGuard("links", "访客模式：常用链接仅管理员可修改")) return;
+markDeleted("links", id);
 store.links = store.links.filter(function(l){ return l.id !== id; });
 commit(); renderPage(); toast("已删除链接", "🔗");
 }
@@ -8046,7 +8412,7 @@ var t = String(txt.value || "").trim();
 if(!t){ toast("先写一句想说的话", "📣"); txt.focus(); return; }
 var tag = tagEl ? tagEl.value : "其他";
 var by = byEl ? String(byEl.value || "").trim().slice(0, 20) : "";
-store.quotes.push({ id:uid(), t:t, tag:tag, by:by });
+store.quotes.push({ id:uid(), t:t, tag:tag, by:by, createdAt:Date.now() });
 /* 添加后首页直接显示这一句，方便确认效果 */
 store.quoteState.date = todayStr();
 store.quoteState.index = store.quotes.length - 1;
@@ -8061,6 +8427,7 @@ if(!canEdit("echo")){ editGuard("echo"); return; }
 var hit = null;
 store.quotes.forEach(function(q){ if(q.id === id) hit = q; });
 if(!hit) return;
+markDeleted("quotes", id);
 store.quotes = store.quotes.filter(function(q){ return q.id !== id; });
 var fav = store.favorites.indexOf(hit.t);
 if(fav >= 0) store.favorites.splice(fav, 1);
@@ -8259,14 +8626,28 @@ var dataBtns = '<button class="btn ghost tiny" data-act="export">导出全部数
 var syncCard = '<section class="card sync-card">'
 +   '<div class="card-hd"><div class="ico blue">🔄</div><h2>同步设置</h2><span class="sub">数据备份 · 选择同步</span></div>'
 +   '<p class="sync-desc">手动同步时可选择“本地 → 云端”或“云端 → 本地”，并逐项勾选要同步的数据；默认以本地为准。'
-+     (CLOUD_ON ? '自动同步按下方间隔检查；管理员上传完整数据，访客只合并请假、留言、反馈和调课。为保护 Supabase 免费额度，两次云端请求至少间隔 5 秒，连续失败会自动退避。' : '云同步未配置。')+'</p>'
++     (CLOUD_ON ? '云同步采用「按 id 合并」：云端与本机数据会合并成一份，不会整份覆盖，任何一边独有的记录都会保留；删除以墓碑方式同步。为保护 Supabase 免费额度，两次云端请求至少间隔 5 秒，连续失败会自动退避。' : '云同步未配置。')+'</p>'
 +   '<div class="btn-row">'+dataBtns+'</div>'
 +   (canSet ? '<input type="file" id="importFile" accept=".json" style="display:none">' : '')
 +   '<div class="sync-row" style="margin-top:12px">'
 +     '<button class="btn" id="cloudSyncBtn" data-act="cloudSyncNow"'+(CLOUD_ON?'':' disabled')+'>手动云同步</button>'
 +     '<span class="sync-state">'+esc(syncStateText())+'</span>'
 +   '</div>'
-+   '<div class="sync-local"><span>本机自动备份</span><b id="localBackupState">'+esc(localBackupStateText())+'</b>'
++   '<div class="sync-auto-row">'
++     '<label class="sync-switch"><input type="checkbox" id="syncAutoOn"'+(syncPrefs.auto !== false ? ' checked' : '')+(CLOUD_ON?'':' disabled')+'>'
++     '<span>自动云同步</span></label>'
++     '<i>关闭后停止自动轮询与自动上传，只在本机保存（仍可点上方「手动云同步」临时同步一次）。</i>'
++   '</div>'
++   (cloudAnomaly || cloudLastError ? '<div class="sync-alert"><b>⚠️ 最近一次异常</b><span>'+esc(cloudAnomaly || cloudLastError)+'</span>'
++     + (readRollbackSnapshots().length ? '<button class="btn btn-sm" data-act="rollbackRestore">恢复到上一次同步前</button>' : '')+'</div>' : '')
+   + (function(){
+       var ds = readDailySnapshots();
+       if(!ds.length) return '';
+       return '<div class="sync-daily"><b>每日本机快照</b><span>'
+         + ds.map(function(d){ return esc(String(d.date || "")); }).join(" / ")
+         + '</span><button class="btn btn-sm" data-act="dailyRestore">从最近一份恢复</button></div>';
+     })()
+   + '<div class="sync-local"><span>本机自动备份</span><b id="localBackupState">'+esc(localBackupStateText())+'</b>'
 +     '<i>由本机小程序保存到文档目录，不经过浏览器云服务。</i></div>'
 +   '<div class="sync-download"><span>自动保存程序下载</span>'
 +     '<a href="https://ahhhhhn.lanzouv.com/i483l4gwgmyf" target="_blank" rel="noopener">https://ahhhhhn.lanzouv.com/i483l4gwgmyf</a>'
@@ -8282,9 +8663,9 @@ var syncCard = '<section class="card sync-card">'
 +       [15,30,60,120,300].map(function(sec){ return '<option value="'+sec+'"'+(Number(syncPrefs.intervalSec)===sec?' selected':'')+'>'+(sec<60?sec+' 秒':(sec/60)+' 分钟')+'</option>'; }).join("")
 +     '</select></div>'
 +     '<div class="pref-row"><label>自动同步策略</label><select id="syncStrategy">'
-+       '<option value="smart"'+(syncPrefs.strategy==="smart"?' selected':'')+'>智能同步 · 只覆盖改动</option>'
-+       '<option value="local"'+(syncPrefs.strategy==="local"?' selected':'')+'>本地覆盖</option>'
-+       '<option value="cloud"'+(syncPrefs.strategy==="cloud"?' selected':'')+'>云端覆盖</option>'
++       '<option value="smart"'+(syncPrefs.strategy==="smart"?' selected':'')+'>智能同步 · 双向合并</option>'
++       '<option value="local"'+(syncPrefs.strategy==="local"?' selected':'')+'>本地优先上传</option>'
++       '<option value="cloud"'+(syncPrefs.strategy==="cloud"?' selected':'')+'>云端优先拉取</option>'
 +     '</select></div>'
 +   '</div>'
 +   '<p style="font-size:calc(11.5px * var(--fs));color:#a3949a;font-weight:600;margin:12px 0 0;line-height:1.8">'
@@ -8600,6 +8981,23 @@ si.addEventListener("change", function(){
 syncPrefs.intervalSec = Math.min(3600, Math.max(10, Number(si.value) || 120));
 saveSyncPrefs(); restartCloudAuto();
 toast("自动同步间隔已更新", "⏱");
+});
+}
+var sa = $("syncAutoOn");
+if(sa){
+sa.addEventListener("change", function(){
+syncPrefs.auto = !!sa.checked;
+saveSyncPrefs();
+if(syncPrefs.auto){
+restartCloudAuto();
+if(currentRole) autoCloudTick();
+toast("已开启自动云同步", "☁️");
+}else{
+if(cloudAutoTimer){ clearTimeout(cloudAutoTimer); cloudAutoTimer = null; }
+if(cloudTimer){ clearTimeout(cloudTimer); cloudTimer = null; cloudDirty = false; }
+toast("已关闭自动云同步，改为纯本地处理", "💾");
+}
+renderPage();
 });
 }
 var st = $("syncStrategy");
@@ -8945,7 +9343,7 @@ store.leaves.forEach(function(l){ if(l.name === oldName) l.name = name; });
 }
 toast("学生档案已更新", "👥");
 } else {
-store.birthdays.push({ id:uid(), name:name, md:md, year:year, wish:wish });
+store.birthdays.push({ id:uid(), name:name, md:md, year:year, wish:wish, createdAt:Date.now() });
 toast(md ? "学生档案已添加" : "学生已添加，生日可稍后补充", "👥");
 }
 store.settings.classSize = store.birthdays.length;
@@ -8993,7 +9391,7 @@ if(editing){
 editing.name = name; editing.subject = subject; editing.role = r; editing.md = md; editing.year = year; editing.wish = wish;
 toast("教师档案已更新", "👩‍🏫");
 } else {
-store.teachers.push({ id:uid(), name:name, subject:subject, role:r, md:md, year:year, wish:wish });
+store.teachers.push({ id:uid(), name:name, subject:subject, role:r, md:md, year:year, wish:wish, createdAt:Date.now() });
 toast(md ? "教师档案已添加" : "教师已添加，生日可稍后补充", "👩‍🏫");
 }
 teacherEditId = "";
@@ -9011,6 +9409,7 @@ closeArchive();
 }
 function deleteTeacher(id){
 if(!canEdit("settings")){ editGuard("settings"); return; }
+markDeleted("teachers", id);
 store.teachers = (store.teachers || []).filter(function(t){ return t.id !== id; });
 if(teacherEditId === id) teacherEditId = "";
 commit();
@@ -9291,6 +9690,7 @@ break;
 case "delHw":
 if(!canEdit("homework")) break;
 id = el.getAttribute("data-id");
+markDeleted("homeworks", id);
 store.homeworks = store.homeworks.filter(function(h){ return h.id !== id; });
 commit();
 renderPage();
@@ -9306,6 +9706,7 @@ break;
 case "delLeave":
 if(!canEdit("leave")) break;
 id = el.getAttribute("data-id");
+markDeleted("leaves", id);
 store.leaves = store.leaves.filter(function(l){ return l.id !== id; });
 commit();
 renderPage();
@@ -9352,6 +9753,7 @@ break;
 case "delRemind":
 if(!canEdit("remind")) break;
 id = el.getAttribute("data-id");
+markDeleted("reminders", id);
 store.reminders = store.reminders.filter(function(r){ return r.id !== id; });
 commit();
 renderPage();
@@ -9470,6 +9872,7 @@ case "delBday":
 if(!canEdit("students")){ editGuard("students"); break; }
 id = el.getAttribute("data-id");
 if(store.settings.studentsLocked){ toast("学生档案已全班锁定，先双击标题图标解锁", "🔒"); break; }
+markDeleted("birthdays", id);
 store.birthdays = store.birthdays.filter(function(b){ return b.id !== id; });
 if(studentEditId === id) studentEditId = "";
 store.settings.classSize = store.birthdays.length;
@@ -9573,6 +9976,17 @@ saveScreenAccess();
 break;
 case "cloudSyncNow":
 cloudSyncNow();
+break;
+case "rollbackRestore":
+if(restoreRollbackSnapshot(0)) { cloudAnomaly = ""; cloudLastError = ""; renderPage(); }
+else toast("没有可恢复的本机快照", "📦");
+break;
+case "dailyRestore":
+if(window.confirm("从最近的每日快照恢复？当前数据会被快照内容覆盖（恢复前会先留一份可回滚的快照）。")){
+  pushRollbackSnapshot("从每日快照恢复前");
+  if(restoreDailySnapshot(0)) { renderPage(); }
+  else toast("没有可恢复的每日快照", "🗂️");
+}
 break;
 case "switchRole":
 if(CLOUD_ON && cloudDirty) cloudPush(true);
@@ -10140,6 +10554,7 @@ if(!store.settings.classShort){
 store.settings.classShort = String(store.settings.className||"").replace(/[^0-9]/g,"").slice(0,2) || "4";
 }
 archiveAll();
+saveDailySnapshot();
 currentRoute = hashRoute() || "home";
 try { if(!window.location.hash) window.location.hash = "#/home"; } catch(e){}
 bindGlobal();
@@ -10188,7 +10603,20 @@ cloudOn: function(){ return CLOUD_ON; },
 cloudPull: cloudPull,
 cloudPush: cloudPush,
 cloudRev: function(){ return cloudRev; },
-saveStore: saveStore
+saveStore: saveStore,
+mergeStorePayload: mergeStorePayload,
+cloudApplyPayload: cloudApplyPayload,
+markDeleted: markDeleted,
+syncPrefsGet: function(){ return syncPrefs; },
+saveSyncPrefs: saveSyncPrefs,
+cloudAutoOn: cloudAutoOn,
+cloudAnomaly: function(){ return cloudAnomaly; },
+cloudLastError: function(){ return cloudLastError; },
+readRollbackSnapshots: readRollbackSnapshots,
+saveDailySnapshot: saveDailySnapshot,
+readDailySnapshots: readDailySnapshots,
+restoreDailySnapshot: restoreDailySnapshot,
+restoreRollbackSnapshot: restoreRollbackSnapshot
 };
 }
 })();
