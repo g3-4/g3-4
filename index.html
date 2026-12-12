@@ -1425,14 +1425,14 @@ background-image:radial-gradient(rgba(255,243,228,.05) 1px,transparent 1px);back
 
 /* ============================================================
    1) Lolia · 浅色
-   bg #eef3fa / surface #ffffff / accent #0b6bcb
+   bg #eef3fa / surface #ffffff / accent #0052eb
    ============================================================ */
 :is(html,body)[data-skin="lolia"]{
   --sk-bg:#eef3fa;
-  --sk-tint1:rgba(11,107,203,.055);
+  --sk-tint1:rgba(0,82,235,.06);
   --sk-tint2:rgba(14,116,144,.045);
   --sk-tint3:rgba(99,102,241,.040);
-  --sk-dot:rgba(11,107,203,.055);
+  --sk-dot:rgba(0,82,235,.06);
 
   --sk-surface:#ffffff;
   --sk-surface-2:#f4f8fd;
@@ -1444,15 +1444,15 @@ background-image:radial-gradient(rgba(255,243,228,.05) 1px,transparent 1px);back
   --sk-ink-2:#3d4d66;
   --sk-ink-3:#455263;
 
-  --sk-accent:#0a5697;
+  --sk-accent:#0052eb;
   --sk-on-accent:#ffffff;
-  --sk-accent-soft:#e3eefb;
-  --sk-accent-line:#a9c9ee;
+  --sk-accent-soft:#e3ecfe;
+  --sk-accent-line:#93b4f5;
 
   --sk-ok:#0b6340;      --sk-ok-soft:#e2f5ec;
   --sk-warn:#7d4d00;    --sk-warn-soft:#fdf2dc;
   --sk-danger:#a81f18;  --sk-danger-soft:#fbe9e7;
-  --sk-info:#0a5697;    --sk-info-soft:#e3eefb;
+  --sk-info:#0052eb;    --sk-info-soft:#e3ecfe;
 
   --sk-shadow:0 1px 2px rgba(15,23,43,.06),0 8px 22px rgba(15,23,43,.07);
   --sk-shadow-lg:0 18px 44px rgba(15,23,43,.14);
@@ -3438,7 +3438,10 @@ body[data-skin] .link-item{border:1px solid var(--sk-line)}
 body[data-skin] .toc-ico{background:var(--sk-accent-soft)!important;color:var(--sk-accent)}
 body[data-skin] .toc-item::after{background:var(--sk-accent-soft)!important;opacity:.42}
 body[data-skin] .toc-item:hover::after{opacity:.62}
-body[data-skin] .toc-item .cnt{color:var(--sk-on-accent)}
+body[data-skin="lolia"] .toc-item .cnt,
+body[data-skin="m3"] .toc-item .cnt{color:var(--sk-on-accent);background:var(--sk-accent)}
+body[data-skin="lolia"] .toc-item .go,
+body[data-skin="m3"] .toc-item .go{color:var(--sk-accent)}
 
 /* ---------- 13. 表单下拉箭头（原为暖棕色，皮肤下改中性）---------- */
 /* auto 层的 background 简写把 background-repeat/position/size 重置为 initial，
