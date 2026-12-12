@@ -288,6 +288,12 @@ begin
   if ops is null or jsonb_typeof(ops) <> 'array' then
     raise exception 'ops must be a json array';
   end if;
+  -- 先验身份再判空：否则空批次会绕过密码校验（v1.22.6 修）
+  if safe_role = 'admin' then
+    if pwd is null or not public.check_admin(pwd) then
+      raise exception 'invalid admin password';
+    end if;
+  end if;
   if jsonb_array_length(ops) = 0 then
     return jsonb_build_object('rev', (select rev from public.class_state where id = 'main'),
                               'seq', coalesce((select max(seq) from public.class_ops), 0),
@@ -295,12 +301,6 @@ begin
   end if;
   if jsonb_array_length(ops) > 300 then
     raise exception 'too many ops in one batch (max 300)';
-  end if;
-
-  if safe_role = 'admin' then
-    if pwd is null or not public.check_admin(pwd) then
-      raise exception 'invalid admin password';
-    end if;
   end if;
 
   select payload into cur from public.class_state where id = 'main' for update;
@@ -777,7 +777,7 @@ create or replace function public.schema_version()
 returns text
 language sql
 immutable
-as $$ select '1.23'::text $$;
+as $$ select '1.24'::text $$;
 
 revoke all on function public.schema_version() from public;
 grant execute on function public.schema_version() to anon, authenticated;

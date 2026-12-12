@@ -289,7 +289,7 @@ display:flex;align-items:center;justify-content:center;transition:.15s;
 .cal-day.sel{background:linear-gradient(135deg,#ffb08f,#ff9068);color:#fff;box-shadow:0 5px 12px rgba(255,144,104,.3)}
 .cal-dot{
 position:absolute;bottom:4px;left:50%;transform:translateX(-50%);
-width:4px;height:4px;border-radius:50%;background:#ff9a76;
+width:4px;height:4px;border-radius:50%;background:#b8430f;
 }
 .cal-day.sel .cal-dot{background:#fff}
 .cal-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:9px;font-size:calc(10.5px * var(--fs));color:#a3949a;font-weight:700}
@@ -870,6 +870,9 @@ background:#fffdfa;cursor:pointer;transition:.16s;
 .sync-alert span{flex:1;min-width:140px}
 .sync-alert .btn-sm{padding:5px 10px;font-size:calc(10.6px * var(--fs))}
 .sync-alert.schema-stale{border-color:#f3ddb8;background:#fffbf0;color:#a9782e}
+.sync-alert.auth-stale{border-color:#f0cfd4;background:#fff7f8;color:#a85f6d}
+.sync-alert.auth-stale b{color:#8f4a58}
+.sync-alert.auth-stale code{padding:1px 5px;border-radius:5px;background:#fbe9ec;color:#8f4a58;font-weight:700}
 .sync-alert.schema-stale b{color:#8f6118}
 .sync-alert.schema-stale code{padding:1px 5px;border-radius:5px;background:#f6ecd8;color:#8f6118;font-weight:700}
 .sync-daily{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding:9px 11px;border:1px solid #dbe6f2;border-radius:11px;background:#f5f9fd;font-size:calc(10.8px * var(--fs));line-height:1.6;color:#5f7b96;font-weight:650}
@@ -1405,7 +1408,7 @@ background-image:radial-gradient(rgba(255,243,228,.05) 1px,transparent 1px);back
 }
 
 /* ============================================================
-   ===== 主题皮肤层（Lolia / MD Expressive / 深浅模式） =====
+   ===== 主题皮肤层（PCL2 / MD Expressive / 深浅模式） =====
    由 body[data-skin] 与 body[data-mode] 驱动；
    本层只声明颜色类属性，不含任何 font-size 与布局尺寸，
    因此不会影响「显示模式」在班级大屏上的字号与版式。
@@ -1436,95 +1439,95 @@ background-image:radial-gradient(rgba(255,243,228,.05) 1px,transparent 1px);back
 }
 
 /* ============================================================
-   1) Lolia · 浅色
-   bg #eef3fa / surface #ffffff / accent #0052eb
+   1) PCL2（原 Lolia）· 浅色
+   bg #eef0f2 / surface #ffffff / accent #2563c9 / 标题栏 #2563c9
    ============================================================ */
 :is(html,body)[data-skin="lolia"]{
-  --sk-bg:#eef3fa;
-  --sk-tint1:rgba(0,82,235,.06);
-  --sk-tint2:rgba(14,116,144,.045);
-  --sk-tint3:rgba(99,102,241,.040);
-  --sk-dot:rgba(0,82,235,.06);
+  --sk-bg:#eef0f2;
+  --sk-tint1:rgba(37,99,201,.05);
+  --sk-tint2:rgba(37,99,201,.03);
+  --sk-tint3:rgba(37,99,201,.025);
+  --sk-dot:rgba(37,99,201,.06);
 
   --sk-surface:#ffffff;
-  --sk-surface-2:#f4f8fd;
-  --sk-surface-3:#e8eff8;
-  --sk-line:#d7e2f0;
-  --sk-line-2:#b9cbe0;
+  --sk-surface-2:#f5f6f8;
+  --sk-surface-3:#e9ebee;
+  --sk-line:#d9dde2;
+  --sk-line-2:#b6bdc7;
 
-  --sk-ink:#0f172b;
-  --sk-ink-2:#3d4d66;
-  --sk-ink-3:#455263;
+  --sk-ink:#1b2028;
+  --sk-ink-2:#414a57;
+  --sk-ink-3:#4a5361;
 
-  --sk-accent:#0052eb;
+  --sk-accent:#2563c9;
   --sk-on-accent:#ffffff;
-  --sk-accent-soft:#e3ecfe;
-  --sk-accent-line:#93b4f5;
+  --sk-accent-soft:#e4ecf9;
+  --sk-accent-line:#9dbaeb;
 
-  --sk-ok:#0b6340;      --sk-ok-soft:#e2f5ec;
-  --sk-warn:#7d4d00;    --sk-warn-soft:#fdf2dc;
-  --sk-danger:#a81f18;  --sk-danger-soft:#fbe9e7;
-  --sk-info:#0052eb;    --sk-info-soft:#e3ecfe;
+  --sk-ok:#14683c;      --sk-ok-soft:#e3f3e7;
+  --sk-warn:#835200;    --sk-warn-soft:#fbefd8;
+  --sk-danger:#b3261e;  --sk-danger-soft:#fbebea;
+  --sk-info:#2563c9;    --sk-info-soft:#e4ecf9;
 
-  --sk-shadow:0 1px 2px rgba(15,23,43,.06),0 8px 22px rgba(15,23,43,.07);
-  --sk-shadow-lg:0 18px 44px rgba(15,23,43,.14);
-  --sk-topbar:rgba(255,255,255,.86);
-  --sk-topbar-line:#d7e2f0;
+  --sk-shadow:0 1px 2px rgba(15,23,43,.05),0 6px 16px rgba(15,23,43,.06);
+  --sk-shadow-lg:0 14px 34px rgba(15,23,43,.12);
+  --sk-topbar:#2563c9;
+  --sk-topbar-line:#1b4ea3;
 
-  --sk-hero1:#e3eefb; --sk-hero2:#eef6ff; --sk-hero3:#e6f4f9;
+  --sk-hero1:#eef4fb; --sk-hero2:#f6f9fe; --sk-hero3:#eaf1fb;
 
-  --sk-ico1bg:#e3eefb; --sk-ico1fg:#084a83;
-  --sk-ico2bg:#e0f2f7; --sk-ico2fg:#0a5766;
-  --sk-ico3bg:#eae6fb; --sk-ico3fg:#4a3fa8;
-  --sk-ico4bg:#e2f5ec; --sk-ico4fg:#084a2d;
-  --sk-ico5bg:#f0e8fb; --sk-ico5fg:#6a3fb5;
-  --sk-ico6bg:#fdf2dc; --sk-ico6fg:#7d4d00;
+  --sk-ico1bg:#e4ecf9; --sk-ico1fg:#1a4d9e;
+  --sk-ico2bg:#e2f1ef; --sk-ico2fg:#0d5c52;
+  --sk-ico3bg:#e9e7fb; --sk-ico3fg:#3f3a9e;
+  --sk-ico4bg:#e3f3e7; --sk-ico4fg:#1a5c33;
+  --sk-ico5bg:#efe6fb; --sk-ico5fg:#6b3a9e;
+  --sk-ico6bg:#fbefd8; --sk-ico6fg:#7a4b00;
 }
 
 /* ============================================================
-   2) Lolia · 深色（签名皮肤）
-   bg #0f172b / surface #16203a / accent #38bdf8
+   2) PCL2（原 Lolia）· 深色
+   bg #1e1e1e / surface #262626 / accent #5aa9ff / 标题栏 #1c4fa8
    ============================================================ */
 :is(html,body)[data-skin="lolia"][data-mode="dark"]{
-  --sk-bg:#0f172b;
-  --sk-tint1:rgba(56,189,248,.10);
-  --sk-tint2:rgba(45,212,191,.06);
-  --sk-tint3:rgba(99,102,241,.09);
-  --sk-dot:rgba(56,189,248,.09);
+  --sk-bg:#1e1e1e;
+  --sk-tint1:rgba(90,169,255,.07);
+  --sk-tint2:rgba(90,169,255,.05);
+  --sk-tint3:rgba(90,169,255,.04);
+  --sk-dot:rgba(90,169,255,.08);
 
-  --sk-surface:#16203a;
-  --sk-surface-2:#1b2742;
-  --sk-surface-3:#223052;
-  --sk-line:#2b3b57;
-  --sk-line-2:#3b5074;
+  --sk-surface:#262626;
+  --sk-surface-2:#2c2c2c;
+  --sk-surface-3:#333333;
+  --sk-line:#3a3a3a;
+  --sk-line-2:#4d4d4d;
 
-  --sk-ink:#e8eef8;
-  --sk-ink-2:#b7c4d8;
-  --sk-ink-3:#a8b8ce;
+  --sk-ink:#e8e8e8;
+  --sk-ink-2:#b8b8b8;
+  --sk-ink-3:#a8a8a8;
 
-  --sk-accent:#38bdf8;
-  --sk-on-accent:#06121f;
-  --sk-accent-soft:#182238;
-  --sk-accent-line:#2f6f96;
+  --sk-accent:#5aa9ff;
+  --sk-on-accent:#0f1216;
+  --sk-accent-soft:#263448;
+  --sk-accent-line:#6fa8e8;
 
-  --sk-ok:#4ade80;      --sk-ok-soft:rgba(74,222,128,.15);
-  --sk-warn:#fbbf24;    --sk-warn-soft:rgba(251,191,36,.15);
-  --sk-danger:#fd8fa1;  --sk-danger-soft:rgba(251,113,133,.15);
-  --sk-info:#7dd3fc;    --sk-info-soft:rgba(125,211,252,.15);
+  --sk-ok:#7ed7a6;      --sk-ok-soft:#20392a;
+  --sk-warn:#f5cd7a;    --sk-warn-soft:#3a3020;
+  --sk-danger:#f5a3a3;  --sk-danger-soft:#3a2325;
+  --sk-info:#9ac8ff;    --sk-info-soft:#223145;
 
-  --sk-shadow:0 1px 2px rgba(0,0,0,.34),0 10px 26px rgba(0,0,0,.34);
-  --sk-shadow-lg:0 22px 60px rgba(0,0,0,.55);
-  --sk-topbar:rgba(15,23,43,.84);
-  --sk-topbar-line:#223052;
+  --sk-shadow:0 1px 2px rgba(0,0,0,.36),0 8px 20px rgba(0,0,0,.32);
+  --sk-shadow-lg:0 18px 44px rgba(0,0,0,.48);
+  --sk-topbar:#1c4fa8;
+  --sk-topbar-line:#15407f;
 
-  --sk-hero1:#16233f; --sk-hero2:#1b2a4a; --sk-hero3:#16283a;
+  --sk-hero1:#232a33; --sk-hero2:#28303a; --sk-hero3:#1f252c;
 
-  --sk-ico1bg:rgba(56,189,248,.17);  --sk-ico1fg:#7dd3fc;
-  --sk-ico2bg:rgba(45,212,191,.17);  --sk-ico2fg:#5eead4;
-  --sk-ico3bg:rgba(167,139,250,.19); --sk-ico3fg:#c4b5fd;
-  --sk-ico4bg:rgba(74,222,128,.17);  --sk-ico4fg:#86efac;
-  --sk-ico5bg:rgba(244,114,182,.17); --sk-ico5fg:#f9a8d4;
-  --sk-ico6bg:rgba(251,191,36,.17);  --sk-ico6fg:#fcd34d;
+  --sk-ico1bg:#25344d; --sk-ico1fg:#8fc0ff;
+  --sk-ico2bg:#1e3a3a; --sk-ico2fg:#7fd8c4;
+  --sk-ico3bg:#2d2a4a; --sk-ico3fg:#b6b2f5;
+  --sk-ico4bg:#20392a; --sk-ico4fg:#8ce0a8;
+  --sk-ico5bg:#33283f; --sk-ico5fg:#d3b6f5;
+  --sk-ico6bg:#3a3020; --sk-ico6fg:#f5cd7a;
 }
 
 /* ============================================================
@@ -2030,7 +2033,7 @@ body[data-skin] .cal-day.sel{
   box-shadow:var(--sk-shadow);
 }
 body[data-skin] .cal-dot{
-  background:var(--sk-accent-soft);
+  background:var(--sk-accent);
 }
 body[data-skin] .cal-day.sel .cal-dot{
   background:var(--sk-surface);
@@ -3509,6 +3512,33 @@ body[data-skin].board-display .card{background:var(--sk-surface)}
 body[data-skin][data-mode="dark"]{
   color-scheme:dark;
 }
+
+/* ---------- 17. PCL2 蓝色标题栏内的文字配色（顶栏 #2563c9 / 深色 #1c4fa8） ---------- */
+body[data-skin="lolia"] .badge-logo{
+  background:#ffffff;
+  color:#1f56ae;
+  box-shadow:none;
+}
+body[data-skin="lolia"] .brand .nm{color:#ffffff}
+body[data-skin="lolia"] .brand .tm{color:#e6eefb}
+body[data-skin="lolia"] .nav a{color:#eaf0fb}
+body[data-skin="lolia"] .nav a:hover{
+  color:#ffffff;
+  background:rgba(0,0,0,.16);
+}
+body[data-skin="lolia"] .nav a.on{
+  background:#ffffff!important;
+  color:#1f56ae!important;
+  box-shadow:none!important;
+}
+body[data-skin="lolia"] .top-clock{color:#eaf0fb}
+body[data-skin="lolia"] .top-clock .d{opacity:1;color:#dfe9f8}
+body[data-skin="lolia"] .top-clock:hover .t{color:#ffffff}
+
+body[data-skin="lolia"][data-mode="dark"] .nav a.on{
+  background:#ffffff!important;
+  color:#17478f!important;
+}
 </style>
 </head>
 <body data-page-node-id="NTv3PgMiZIpDoXZDaJnpKF">
@@ -3720,6 +3750,20 @@ body[data-skin][data-mode="dark"]{
 </div>
 </div>
 </div>
+<div class="egg-mask" id="pwdFixMask" aria-hidden="true">
+<div class="egg-card">
+<div class="egg-kicker">PASSWORD</div>
+<h2>重新验证管理员密码</h2>
+<p class="sync-desc">这台设备保存的管理员密码和云端不一致，所以上传被云端拒绝了。输入当前正确的管理员密码即可继续同步（只保存在本机）。</p>
+<label class="fl" for="pwdFixInput">管理员密码</label>
+<input type="password" id="pwdFixInput" maxlength="32" autocomplete="current-password" placeholder="请输入当前管理员密码">
+<p class="login-err" id="pwdFixErr"></p>
+<div class="egg-actions">
+<button class="btn tiny" type="button" id="pwdFixLater">稍后再说</button>
+<button class="btn" type="button" id="pwdFixGo">验证并继续</button>
+</div>
+</div>
+</div>
 <div class="toast" id="toast" data-page-node-id="dYfa3rKZuFTRjgOhUGKtbR"></div>
 <div class="confetti" id="confettiBox" data-page-node-id="mrg3W16uQhhBUiq03cEchv"></div>
 <script>
@@ -3823,6 +3867,13 @@ function homeworkVisibleOn(h, date){
  return h.date <= date && end >= date;
 }
 var CHANGELOG = [
+{ date:"2026-12-13", ver:"v1.22.6", title:"云端异常不再误报：密码失配自愈、状态实时刷新", items:[
+"修掉「一进站就红字云端异常」的真正原因：管理员密码改过之后，部分设备本机保存的还是旧密码，于是每次上传都被服务端以 `invalid admin password` 拒绝。以前这类错误被当成「云端异常」直接标红；现在单独归为密码类错误，不刷红，并自动暂停上传、弹出一次「重新验证管理员密码」，验证通过后把新密码写回本机、同步立即恢复。",
+"密码成功验证后统一写回本机（登录时、弹窗验证时都写），不再出现「本机永远存着旧密码、每次进站必失败」的情况。",
+"开发-维护页的云端状态改为每秒原地刷新，不用再切换界面才看到变化；底栏与首页指示器也按状态用不同颜色：网络抖动是黄色「网络不稳定·重试中」，密码失配是黄色「需重新验证密码」，只有真正的服务端业务错误才是红色「云端异常」。",
+"服务端 `push_ops` 补上密码校验：以前空操作批次会提前返回、绕过管理员密码校验，现在先验身份再判空。结构版本升到 1.24，需要在 Supabase 重新运行一次 `supabase-schema.sql`（或本机 `apply-schema.bat`）。",
+"网络类的偶发超时（实测本机到 Supabase 约半数请求会在 TCP/TLS 阶段卡十几秒）继续按「已保存在本机，稍后自动重试」处理，连续失败 3 次才轻提示，不会因为一次抖动就报警。"
+]},
 { date:"2026-12-12", ver:"v1.22.5", title:"增量同步（op-log）、作业栏常驻与作业编辑", items:[
 "同步方式改为「增量操作优先，整份兜底」：以前每次同步都把整份数据（约 90KB）传给服务端再整体合并，现在改为只上传「这次改了什么」。`commit()` 会比对改动前后的记录指纹，得出这次新增 / 修改 / 删除了哪些记录，写成 `upsert` / `delete` 操作放进本机队列（存在 localStorage，不进 `store`、不参与同步）；推送时优先调 `push_ops` 只上传这些操作，服务端按 id 合并进现有数据。",
 "服务端新增 `class_ops` 操作表与两个函数：`push_ops(pwd, role, ops)` 负责校验、幂等去重（同 `op_id` 只生效一次）、按 id 合并并递增 `rev`；`pull_ops(since, limit_n)` 按 `seq` 游标取回其他设备的增量。访客仍然只能写请假 / 留言 / 反馈三个集合，其它集合的写操作在服务端被降级为空操作。",
@@ -3883,7 +3934,7 @@ var CHANGELOG = [
 "应到点名新增「快捷组」：可在应到名单上方「管理分组」里新建分组、命名并勾选成员（一个同学可以同时在多个分组里）。点分组名字即可快速勾选该组全部成员，再点保存即可。分组只在「应到」点名界面显示，实到界面不显示，数据随班级数据一起云端同步。",
 "全屏时钟左上角指示灯可点击切换：黄灯为正常计时，红灯为「偷懒模式」（界面上不做任何提示）。红灯时计时器每 1 秒真实时间只走 0.99 秒，即每一秒都悄悄多出 0.01 秒；黄灯恢复正常。计时进行中点击不生效，只有在未开始或计时结束后才能切换；开跑时锁定的模式本轮不变。",
 "进入显示模式（班级大屏）时自动请求浏览器全屏，退出显示模式时自动退出全屏；按 Esc / F11 手动退出全屏时也会自动退出显示模式，避免界面卡在全屏布局。",
-"合并主题皮肤：新增「Lolia」「MD Expressive」两套主题色与「浅色 / 深色」深浅模式开关（设置页「显示与字体」），深色模式对全部主题可用；原五个主题（暖橙、薄荷、海盐蓝、樱花粉、暮紫）保留，经典主题的深色为中性暗色。本次只合并主题色与深浅色相关内容，未改动其它功能。",
+"合并主题皮肤：新增「PCL2」（原名 Lolia）「MD Expressive」两套主题色与「浅色 / 深色」深浅模式开关（设置页「显示与字体」），深色模式对全部主题可用；原五个主题（暖橙、薄荷、海盐蓝、樱花粉、暮紫）保留，经典主题的深色为中性暗色。本次只合并主题色与深浅色相关内容，未改动其它功能。",
 "README.md 同步本次迭代记录。"
 ]},
 { date:"2026-12-05", ver:"v1.21", title:"权限合并、作业日期逻辑、显示模式与安全加固", items:[
@@ -4096,7 +4147,23 @@ cloudNextAllowed = Date.now() + wait;
    这类"网络慢"和"服务端真出错"要分开处理，否则每两分钟就闪一次红色"云端异常"。 */
 var CLOUD_TIMEOUT_MS = 15000;
 var cloudNetStreak = 0;      /* 连续网络类失败次数 */
-var cloudErrKind = "";       /* "" | "net" | "server" */
+var cloudPwdStale = false;    /* 本机保存的管理员密码与云端不一致 */
+var pwdPrompted = false;      /* 本轮已提示过一次，避免反复弹 */
+var pwdPromptTimer = null;
+var cloudErrKind = "";       /* "" | "net" | "server" | "auth" */
+/* 把 HTTP 状态码与错误文案归类成三种：
+   net  = 网络/服务端临时故障（慢、5xx、限流），可自动重试，不该刷红
+   auth = 密码或权限不对（本地存的密码和云端不一致），需要用户重新输入
+   server = 其它业务错误，如结构缺失、参数非法 */
+function cloudAuthError(msg){
+  var m = String(msg || "");
+  return /invalid admin password|invalid old password|jwt|permission denied|not authorized/i.test(m);
+}
+function classifyCloudStatus(status, msg){
+  if(cloudAuthError(msg)) return "auth";
+  if(status >= 500 || status === 408 || status === 429) return "net";
+  return "server";
+}
 /* 包装 fetch：超时即中止，并把错误归类成 net / server */
 function cloudFetch(url, opts){
   opts = opts || {};
@@ -4120,12 +4187,12 @@ function cloudFetch(url, opts){
         try { data = txt ? JSON.parse(txt) : null; } catch(e){ data = txt; }
         var msg = (data && (data.message || data.hint || data.details)) || ("HTTP " + res.status);
         var err = new Error(msg);
-        err.cloudKind = (res.status >= 500 || res.status === 408 || res.status === 429) ? "net" : "server";
+        err.cloudKind = classifyCloudStatus(res.status, msg);
         err.cloudStatus = res.status;
         throw err;
       }, function(){
         var err = new Error("HTTP " + res.status);
-        err.cloudKind = (res.status >= 500 || res.status === 408 || res.status === 429) ? "net" : "server";
+        err.cloudKind = classifyCloudStatus(res.status, "HTTP " + res.status);
         err.cloudStatus = res.status;
         throw err;
       });
@@ -4138,10 +4205,18 @@ function cloudFetch(url, opts){
     throw err;
   });
 }
-/* 统一的失败登记：网络类只累加计数，服务端错误才立刻算异常 */
+/* 统一的失败登记：网络类只累加计数，密码类交给自愈流程，服务端错误才立刻算异常 */
 function cloudNoteFail(e){
   var kind = (e && e.cloudKind) || "net";
   cloudErrKind = kind;
+  /* 密码/权限类：不算"云端异常"，而是走"重新验证管理员密码"的自愈流程 */
+  if(kind === "auth"){
+    cloudNetStreak = 0;
+    cloudPwdStale = true;
+    cloudLastError = "";
+    schedulePwdPrompt();
+    return;
+  }
   if(kind === "net"){
     cloudNetStreak++;
     /* 偶发抖动不打扰用户：连续 3 次以上才在界面上提示 */
@@ -4159,11 +4234,77 @@ function cloudNoteOk(){
   cloudNetStreak = 0;
   cloudErrKind = "";
   cloudLastError = "";
+  cloudPwdStale = false;
 }
 /* 网络类错误不该让用户以为数据坏了，用更准确的文案 */
 function cloudErrText(){
+  if(cloudPwdStale) return "需重新验证密码";
   if(!cloudLastError) return "";
   return cloudErrKind === "net" ? "网络不稳定" : "云端异常";
+}
+/* ============ 密码不一致的自愈流程 ============
+出现 auth 类错误说明：本机保存的管理员密码已经不是云端那个了。
+做法：立刻停用旧的 cloudPwd（避免反复被拒），延迟弹一次"重新验证"，
+验证通过后把新密码写回本机，后续同步自动恢复。 */
+function pwdFixOpen(){
+var m = $("pwdFixMask"), i = $("pwdFixInput"), e = $("pwdFixErr");
+if(!m) return;
+if(e) e.textContent = "";
+if(i){ try { i.value = ""; } catch(err){} }
+m.classList.add("show");
+m.setAttribute("aria-hidden", "false");
+if(i) setTimeout(function(){ try { i.focus(); } catch(err){} }, 40);
+}
+function pwdFixClose(){
+var m = $("pwdFixMask");
+if(!m) return;
+m.classList.remove("show");
+m.setAttribute("aria-hidden", "true");
+}
+function schedulePwdPrompt(){
+/* 只对管理员、只在联网模式下提示；本轮只提示一次 */
+if(!CLOUD_ON || currentRole !== "admin") return;
+cloudPwd = "";
+if(pwdPrompted || pwdPromptTimer) return;
+pwdPromptTimer = setTimeout(function(){
+pwdPromptTimer = null;
+pwdPrompted = true;
+pwdFixOpen();
+}, 1500);
+}
+function submitPwdFix(){
+var i = $("pwdFixInput"), e = $("pwdFixErr"), go = $("pwdFixGo");
+var v = i ? String(i.value || "") : "";
+if(!v){ if(e) e.textContent = "请输入管理员密码"; if(i) i.focus(); return; }
+var old = go ? go.textContent : "";
+if(go){ go.disabled = true; go.textContent = "验证中…"; }
+if(e) e.textContent = "";
+function restore(){ if(go){ go.disabled = false; go.textContent = old || "验证并继续"; } }
+cloudRpc("check_admin", { pwd: v }).then(function(ok){
+restore();
+if(ok === true){
+cloudPwd = v;
+if(store && store.settings) store.settings.adminPassword = v;
+cloudPwdStale = false;
+cloudLastError = "";
+cloudErrKind = "";
+cloudNetStreak = 0;
+saveStore();
+pwdFixClose();
+toast("密码已验证，同步已恢复", "🔑");
+renderPage();
+cloudPush(false);
+} else {
+if(e) e.textContent = "密码不对，再试一次";
+if(i){ try { i.select(); i.focus(); } catch(err){} }
+}
+}, function(err){
+restore();
+var msg = String((err && err.message) || "");
+if(e) e.textContent = msg.indexOf("Could not find") >= 0 || msg.indexOf("PGRST202") >= 0
+? "数据库还没初始化，请先运行 supabase-schema.sql"
+: "云端连接失败，请检查网络后重试";
+});
 }
 var syncDir = "up";
 var syncRemote = null;
@@ -4488,7 +4629,7 @@ var UI_THEMES = [
 { key:"sky", name:"海盐蓝" },
 { key:"rose", name:"樱花粉" },
 { key:"violet", name:"暮紫" },
-{ key:"lolia", name:"Lolia" },
+{ key:"lolia", name:"PCL2" },
 { key:"m3", name:"MD Expressive" }
 ];
 /* 新皮肤主题：由 body[data-skin] / body[data-mode] 驱动，旧主题为 legacy 皮肤 */
@@ -4536,7 +4677,7 @@ document.documentElement.style.setProperty("--dfs", String(uiPrefs.displayFontSc
 document.documentElement.style.setProperty("--rfs", String(uiPrefs.remindFontScale));
 document.body.classList.remove("theme-warm","theme-mint","theme-sky","theme-rose","theme-violet");
 document.body.classList.add("theme-" + (uiPrefs.theme || "warm"));
-/* 新皮肤（Lolia / MD Expressive）走 data-skin + data-mode；旧五主题走 legacy 皮肤，仅深色时挂载 */
+/* 新皮肤（PCL2 / MD Expressive）走 data-skin + data-mode；旧五主题走 legacy 皮肤，仅深色时挂载 */
 var skin = SKIN_THEMES[uiPrefs.theme] ? uiPrefs.theme : "legacy";
 var mode = (uiPrefs.mode === "dark") ? "dark" : "light";
 var roots = [document.documentElement, document.body];
@@ -5823,7 +5964,7 @@ if(currentRole && cloudDirty && cloudAutoOn()) cloudPush(false);
    不一致才提示「服务端需要重新部署」，避免改完却以为没生效。
    注意：网络不通（DNS 污染、加速器、离线）不能当成「服务端落后」，
    所以用 schemaState 区分四种情况，只有拿到明确答复才判定落后。 */
-var SCHEMA_WANT = "1.23";
+var SCHEMA_WANT = "1.24";
 var schemaServer = "";      /* 服务端上报的结构版本 */
 var schemaState = "idle";   /* idle | ok | stale | missing | neterr */
 var schemaChecked = false;
@@ -5875,13 +6016,15 @@ cloudText = "已关闭（纯本地）";
 dot = "off";
 } else if(syncMeta.cloudAt){
 cloudText = fmtSyncTime(syncMeta.cloudAt);
-dot = cloudLastError ? "err" : "ok";
+dot = cloudPwdStale ? "warn" : (cloudLastError ? (cloudErrKind === "net" ? "warn" : "err") : "ok");
 } else {
 cloudText = currentRole ? "尚未同步" : "登录后开始";
 }
-var err = cloudLastError
+var err = cloudPwdStale
+? '<span class="sync-err net" title="本机保存的管理员密码与云端不一致，同步已暂停">需重新验证密码</span>'
+: (cloudLastError
 ? '<span class="sync-err '+(cloudErrKind === "net" ? "net" : "")+'" title="'+esc(cloudLastError)+'">'+cloudErrText()+'</span>'
-: '';
+: '');
 return '<span class="sync-dot '+dot+'"></span>'
 + '<span>本地保存 <b>'+esc(localText)+'</b></span>'
 + '<span class="sync-sep">·</span>'
@@ -6398,6 +6541,10 @@ cloudRpc("check_admin", { pwd: v }).then(function(ok){
 restore();
 if(ok === true){
 cloudPwd = v;
+/* 云端验证通过的才叫真密码，顺手写回本机，避免下次又拿旧值去撞 */
+if(store && store.settings) store.settings.adminPassword = v;
+cloudPwdStale = false;
+try { saveStore(); } catch(e){}
 saveRememberedRole("admin", !!( $("rememberAdmin") && $("rememberAdmin").checked ));
 loginAs("admin");
 } else {
@@ -6459,6 +6606,18 @@ if(sgo) sgo.addEventListener("click", tryScreenLogin);
 var sp = $("screenPwd");
 if(sp) sp.addEventListener("keydown", function(e){
 if(e.key === "Enter"){ e.preventDefault(); tryScreenLogin(); }
+});
+/* 密码不一致自愈弹窗 */
+var pgo = $("pwdFixGo");
+if(pgo) pgo.addEventListener("click", submitPwdFix);
+var pi = $("pwdFixInput");
+if(pi) pi.addEventListener("keydown", function(e){
+if(e.key === "Enter"){ e.preventDefault(); submitPwdFix(); }
+});
+var plater = $("pwdFixLater");
+if(plater) plater.addEventListener("click", function(){
+pwdFixClose();
+toast("同步已暂停，可在开发-维护页重新验证密码", "⏸");
 });
 }
 /* 管理员操作统一提示，避免访客从控制台或残留 DOM 触发修改 */
@@ -6906,7 +7065,8 @@ var cloudEl = $("cloudState");
 if(cloudEl){
 var dot = "off", text = "云同步未启用";
 if(CLOUD_ON){
-if(cloudLastError){ dot = cloudErrKind === "net" ? "warn" : "err"; text = cloudErrKind === "net" ? "网络不稳定 · 重试中" : "云端异常"; }
+if(cloudPwdStale){ dot = "warn"; text = "需重新验证密码 · 同步已暂停"; }
+else if(cloudLastError){ dot = cloudErrKind === "net" ? "warn" : "err"; text = cloudErrKind === "net" ? "网络不稳定 · 重试中" : "云端异常"; }
 else if(!currentRole){ dot = "off"; text = "未登录 · 等待同步"; }
 else if(syncMeta.cloudAt){ dot = "ok"; text = "云端正常 · " + fmtSyncTime(syncMeta.cloudAt); }
 else { dot = "off"; text = "云端待同步"; }
@@ -6923,6 +7083,7 @@ var now = new Date();
 var mk = now.getFullYear()+"-"+pad(now.getMonth()+1)+"-"+pad(now.getDate())+" "+pad(now.getHours())+":"+pad(now.getMinutes());
 if(mk !== lastTopMinute){ lastTopMinute = mk; renderTop(); }
 updateHomeClock();
+updateDevCloudState();
 var td = todayStr();
 if(store && store.settings && store.settings.autoHwDue && lastAutoDueDay !== td){
 lastAutoDueDay = td;
@@ -9264,7 +9425,7 @@ var displayCard = '<section class="card" style="margin-top:16px">'
 +       '<input type="range" id="scrollSpeed" min="4" max="100" step="2" value="'+uiPrefs.scrollSpeed+'">'
 +       '<span class="pref-val" id="scrollSpeedVal">'+uiPrefs.scrollSpeed+' px/s</span></div></div>'
 +   '</div>'
-+   '<p class="pref-note">主题选「Lolia」或「MD Expressive」时生效；深浅模式对全部主题可用（暖橙等经典主题的深色为中性暗色）。显示模式字号只在「今日总览 · 显示模式」生效；自动滚动用于内容超出单屏的栏目。数据备份与云同步已移至「开发」分栏。</p>'
++   '<p class="pref-note">主题选「PCL2」或「MD Expressive」时生效；深浅模式对全部主题可用（暖橙等经典主题的深色为中性暗色）。显示模式字号只在「今日总览 · 显示模式」生效；自动滚动用于内容超出单屏的栏目。数据备份与云同步已移至「开发」分栏。</p>'
 + '</section>';
 return '<div class="page-hd"><div class="ico orange" data-egg-edit="1">⚙️</div><div><h1>设置</h1><p>'+(canSet?"班级信息、档案与权限":(canStudents?roleLabel()+" · 可修改学生档案":roleLabel()+" · 设置只读"))+'</p></div></div>'
 + note
@@ -9302,21 +9463,37 @@ return '<div class="page-hd"><div class="ico orange" data-egg-edit="1">⚙️</d
 + permCard
 + displayCard;
 }
+/* 开发页「云端状态」的计算与原地刷新：
+   以前这个状态只在 renderPage() 时算一次，导致必须切页面再切回来才更新。
+   现在交给每秒的 tickClock 原地更新，不再依赖重绘整页。 */
+function devCloudInfo(){
+var dot = "off", text = "未启用";
+if(!CLOUD_ON) return { dot: dot, text: text };
+if(cloudPwdStale){ return { dot: "warn", text: "需重新验证密码" }; }
+if(cloudLastError){ return { dot: cloudErrKind === "net" ? "warn" : "err", text: cloudErrKind === "net" ? "网络不稳" : "异常" }; }
+if(syncMeta.cloudAt){ return { dot: "ok", text: "正常" }; }
+return { dot: "off", text: currentRole ? "待同步" : "登录后同步" };
+}
+function updateDevCloudState(){
+var el = $("devCloudState");
+if(!el) return;
+var info = devCloudInfo();
+var sig = info.dot + "|" + info.text;
+if(el.getAttribute("data-sig") === sig) return;
+el.setAttribute("data-sig", sig);
+el.innerHTML = '<span class="sync-dot ' + info.dot + '"></span>' + esc(info.text);
+}
 /* ================= 开发 ================= */
 function renderDev(){
 var canSet = canEdit("settings");
 var liveIssues = store.issues.filter(function(it){ return !(Number(it.deletedAt) > 0); });
 var issueOpen = liveIssues.filter(function(it){ return !it.resolved; }).length;
 var issueDone = liveIssues.length - issueOpen;
-var cloudDot = "off", cloudText = "未启用";
-if(CLOUD_ON){
-if(cloudLastError){ cloudDot = cloudErrKind === "net" ? "warn" : "err"; cloudText = cloudErrKind === "net" ? "网络不稳" : "异常"; }
-else if(syncMeta.cloudAt){ cloudDot = "ok"; cloudText = "正常"; }
-else { cloudText = currentRole ? "待同步" : "登录后同步"; }
-}
+var devCloud = devCloudInfo();
+var cloudDot = devCloud.dot, cloudText = devCloud.text;
 var statsHtml = '<div class="dev-stats">'
 + '<div class="dev-stat"><span>当前版本</span><b>'+esc(CHANGELOG[0].ver)+'<small>'+esc(CHANGELOG[0].date)+'</small></b></div>'
-+ '<div class="dev-stat"><span>云端状态</span><b><span class="sync-dot '+cloudDot+'"></span>'+esc(cloudText)+'</b></div>'
++ '<div class="dev-stat"><span>云端状态</span><b id="devCloudState"><span class="sync-dot '+cloudDot+'"></span>'+esc(cloudText)+'</b></div>'
 + '<div class="dev-stat"><span>待处理反馈</span><b>'+issueOpen+'<small>已解决 '+issueDone+'</small></b></div>'
 + '<div class="dev-stat"><span>已归档</span><b>'+Object.keys(store.archive).length+'<small>天</small></b></div>'
 + '</div>';
@@ -9336,6 +9513,9 @@ var syncCard = '<section class="card sync-card">'
 +     '<button class="btn" id="cloudSyncBtn" data-act="cloudSyncNow"'+(CLOUD_ON?'':' disabled')+'>手动云同步</button>'
 +     '<span class="sync-state">'+esc(syncStateText())+'</span>'
 +   '</div>'
++   (CLOUD_ON && currentRole === "admin" && cloudPwdStale
+      ? '<div class="sync-alert auth-stale"><b>🔑 需要重新验证管理员密码</b><span>这台设备保存的管理员密码和云端不一致，上传会被云端拒绝。验证通过后自动恢复同步。</span><button class="btn btn-sm" data-act="pwdFixOpen">重新验证</button></div>'
+      : '')
 +   '<div class="sync-auto-row">'
 +     '<label class="sync-switch"><input type="checkbox" id="syncAutoOn"'+(syncPrefs.auto !== false ? ' checked' : '')+(CLOUD_ON?'':' disabled')+'>'
 +     '<span>自动云同步</span></label>'
@@ -10813,6 +10993,10 @@ break;
 case "cloudSyncNow":
 cloudSyncNow();
 break;
+case "pwdFixOpen":
+pwdPrompted = false;
+pwdFixOpen();
+break;
 case "rollbackRestore":
 if(restoreRollbackSnapshot(0)) { cloudAnomaly = ""; cloudLastError = ""; renderPage(); }
 else toast("没有可恢复的本机快照", "📦");
@@ -11486,6 +11670,14 @@ cloudNoteOk: cloudNoteOk,
 cloudNoteFail: cloudNoteFail,
 cloudErrText: cloudErrText,
 cloudErrKind: function(){ return cloudErrKind; },
+cloudPwdStale: function(){ return cloudPwdStale; },
+classifyCloudStatus: classifyCloudStatus,
+schedulePwdPrompt: schedulePwdPrompt,
+submitPwdFix: submitPwdFix,
+pwdFixOpen: pwdFixOpen,
+pwdFixClose: pwdFixClose,
+devCloudInfo: devCloudInfo,
+updateDevCloudState: updateDevCloudState,
 cloudNetStreak: function(){ return cloudNetStreak; },
 cloudFetchState: cloudFetchState,
 cloudTimeoutMs: function(){ return CLOUD_TIMEOUT_MS; },
