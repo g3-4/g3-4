@@ -17,6 +17,7 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
+html{overflow-x:clip}
 body{
 font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei UI","Microsoft YaHei",system-ui,-apple-system,sans-serif;
 color:var(--ink);line-height:1.6;-webkit-font-smoothing:antialiased;
@@ -40,7 +41,11 @@ position:sticky;top:0;z-index:20;
 backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
 background:rgba(255,250,245,.82);
 border-bottom:1px solid rgba(240,227,218,.9);
-margin:0 -22px 22px;padding:0 22px;
+/* 左右满宽到视口边缘：外扩量 = 页面居中留白 + 原有的 22px，内边距等量加回，
+   内容盒仍落在 .shell 内容盒上 —— 控件位置零位移 */
+--tb-gap:max(0px, (100vw - 1680px) / 2);
+margin:0 calc(-26px - var(--tb-gap)) 22px;
+padding:0 calc(26px + var(--tb-gap));
 }
 .topbar-in{max-width:1680px;margin:0 auto;display:flex;align-items:center;gap:16px;height:62px}
 .brand{display:flex;align-items:center;gap:11px;cursor:pointer;flex:none;text-decoration:none;color:inherit}
@@ -1133,7 +1138,7 @@ display:flex;align-items:center;gap:8px;max-width:86vw;
 .perm-grid{grid-template-columns:1fr}
 .stu-list{max-height:360px}
 .cl-date{margin-left:0}
-.topbar{margin:0 -13px 16px;padding:0 13px}
+.topbar{margin:0 calc(-13px - var(--tb-gap)) 16px;padding:0 calc(13px + var(--tb-gap))}
 .board-tools{right:9px;top:8px;gap:5px}
 .board-tool-btn,.board-exit{padding:8px 10px;font-size:calc(11.5px * var(--fs));border-radius:10px}
 .hw-card-cnt{margin-left:0}
@@ -3963,6 +3968,12 @@ function homeworkVisibleOn(h, date){
  return h.date <= date && end >= date;
 }
 var CHANGELOG = [
+{ date:"2026-12-13", ver:"v1.22.7", title:"修复今日总览作业输入框反复刷新、打不了字", items:[
+"修复今日总览「输入框不断刷新、字打不进去」：页面里有一处每秒执行一次的时钟逻辑，只要「今天显示的激励语日期」不等于今天就会整页重绘。而该日期只有渲染首页时才会更新，所以一旦停在今日总览页，这个条件永远成立，于是每秒重绘一遍——作业输入框刚打一个字就被整块重建，焦点和正在拼写的中文全部丢失。现在改成只在真正跨天时处理一次，停在总览页不再触发重绘。",
+"重绘时保留输入焦点与光标位置：以前只要后台发生一次重绘（云同步、定时刷新、跨天处理），正在编辑的输入框就会失焦、光标跳到开头。现在重绘前记下当前输入元素的 id 和光标位置，重绘后把它找回来并复位光标，正在写的内容不会被打断。",
+"「重新验证管理员密码」弹窗不再抢焦点：以前该弹窗出现时会强行把光标抢到密码框，如果你正在作业输入栏里打字就会被中断。现在检测到用户正在页面内输入时，弹窗延后出现，也不主动抢焦点。",
+"本次只改前端逻辑，未改动数据库结构，结构版本仍为 1.24，不需要重新运行 `supabase-schema.sql`。"
+]},
 { date:"2026-12-13", ver:"v1.22.6", title:"云端异常不再误报：密码失配自愈、状态实时刷新", items:[
 "修掉「一进站就红字云端异常」的真正原因：管理员密码改过之后，部分设备本机保存的还是旧密码，于是每次上传都被服务端以 `invalid admin password` 拒绝。以前这类错误被当成「云端异常」直接标红；现在单独归为密码类错误，不刷红，并自动暂停上传、弹出一次「重新验证管理员密码」，验证通过后把新密码写回本机、同步立即恢复。",
 "密码成功验证后统一写回本机（登录时、弹窗验证时都写），不再出现「本机永远存着旧密码、每次进站必失败」的情况。",
@@ -4349,7 +4360,8 @@ if(e) e.textContent = "";
 if(i){ try { i.value = ""; } catch(err){} }
 m.classList.add("show");
 m.setAttribute("aria-hidden", "false");
-if(i) setTimeout(function(){ try { i.focus(); } catch(err){} }, 40);
+/* 用户正在作业输入框里敲字时不要抢焦点，否则输一半被打断（v1.22.7 修） */
+if(i) setTimeout(function(){ if(userTypingInPage()) return; try { i.focus(); } catch(err){} }, 40);
 }
 function pwdFixClose(){
 var m = $("pwdFixMask");
@@ -4364,6 +4376,7 @@ cloudPwd = "";
 if(pwdPrompted || pwdPromptTimer) return;
 pwdPromptTimer = setTimeout(function(){
 pwdPromptTimer = null;
+if(userTypingInPage()){ schedulePwdPrompt(); return; }
 pwdPrompted = true;
 pwdFixOpen();
 }, 1500);
@@ -7187,7 +7200,20 @@ lastAutoDueDay = td;
 applyAutoHwDueForToday();
 commit();
 }
-if(store && store.quoteState.date !== todayStr()) renderPage();
+/* 跨天只在真正换天时处理一次：以前这里直接 renderPage()，
+   而 quoteState.date 只有渲染首页时才会被 currentQuote() 更新，
+   停在今日总览时条件永远为真 → 每秒重绘整页，作业输入框被反复重建、打不了字（v1.22.7 修） */
+var qtd = todayStr();
+if(store && store.quoteState && store.quoteState.date !== qtd){
+if(currentRoute === "home"){ renderPage(); }
+else {
+store.quoteState.date = qtd;
+store.quoteState.manual = -1;
+var qlist = store.quotes || [];
+store.quoteState.index = qlist.length ? Math.floor(Math.random() * qlist.length) : 0;
+try { saveStore(); } catch(e){}
+}
+}
 }
 function startHomeClock(){
 if(homeClockTimer) clearTimeout(homeClockTimer);
@@ -9835,11 +9861,26 @@ function restoreDrafts(){
   });
 }
 
+/* 正在输入的元素（仅限页面内的输入控件）：重绘时要把它和光标位置找回来，
+   否则后台一次云同步或定时刷新就会把用户正在敲的内容打断（v1.22.7 修） */
+function userTypingInPage(){
+var ae = document.activeElement;
+if(!ae) return false;
+if(!/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return false;
+if(ae.id === "pwdFixInput" || ae.id === "loginPwd" || ae.id === "screenPwd") return false;
+var box = $("page");
+return !!(box && box.contains(ae));
+}
 function renderPage(){
 var r = ROUTES[currentRoute] ? currentRoute : "home";
 currentRoute = r;
 var box = $("page");
 if(!box) return;
+var keepId = "", keepS = null, keepE = null, keepEl = document.activeElement;
+if(keepEl && keepEl.id && box.contains(keepEl) && /^(INPUT|TEXTAREA)$/.test(keepEl.tagName)){
+keepId = keepEl.id;
+try { if(typeof keepEl.selectionStart === "number"){ keepS = keepEl.selectionStart; keepE = keepEl.selectionEnd; } } catch(e){}
+}
 captureDrafts();
 var html = "";
 if(r === "home") html = viewHome();
@@ -9853,6 +9894,18 @@ else if(r === "settings") html = renderSettings();
 else if(r === "dev") html = renderDev();
 box.innerHTML = html;
 restoreDrafts();
+if(keepId){
+var back = document.getElementById(keepId);
+if(back && back !== keepEl){
+try {
+back.focus();
+if(keepS !== null && typeof back.setSelectionRange === "function"){
+var vlen = String(back.value || "").length;
+back.setSelectionRange(Math.min(keepS, vlen), Math.min(keepE === null ? keepS : keepE, vlen));
+}
+} catch(e){}
+}
+}
 if(r === "home") updateHomeClock();
 document.body.classList.toggle("board-display", r === "board" && boardDisplay);
 setActiveNav(r);
