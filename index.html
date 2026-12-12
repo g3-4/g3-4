@@ -855,6 +855,9 @@ background:#fffdfa;cursor:pointer;transition:.16s;
 .sync-alert b{color:#b23f47;font-weight:800}
 .sync-alert span{flex:1;min-width:140px}
 .sync-alert .btn-sm{padding:5px 10px;font-size:calc(10.6px * var(--fs))}
+.sync-alert.schema-stale{border-color:#f3ddb8;background:#fffbf0;color:#a9782e}
+.sync-alert.schema-stale b{color:#8f6118}
+.sync-alert.schema-stale code{padding:1px 5px;border-radius:5px;background:#f6ecd8;color:#8f6118;font-weight:700}
 .sync-daily{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding:9px 11px;border:1px solid #dbe6f2;border-radius:11px;background:#f5f9fd;font-size:calc(10.8px * var(--fs));line-height:1.6;color:#5f7b96;font-weight:650}
 .sync-daily b{color:#3f6299;font-weight:800}
 .sync-daily span{flex:1;min-width:140px}
@@ -5223,6 +5226,7 @@ function restartCloudAuto(){
 function cloudStart(){
 if(!CLOUD_ON) return;
 restartCloudAuto();
+if(currentRole) cloudCheckSchema();
 document.addEventListener("visibilitychange", function(){
 if(!document.hidden && currentRole) autoCloudTick();
 });
@@ -5232,6 +5236,63 @@ if(currentRole) autoCloudTick();
 window.addEventListener("pagehide", function(){
 if(currentRole && cloudDirty && cloudAutoOn()) cloudPush(false);
 });
+}
+/* ===== 服务端结构版本检查 =====
+   改动 supabase-schema.sql 的结构后，这里必须同步改 SCHEMA_WANT，
+   客户端登录/进入同步设置时拿服务端 schema_version() 比对，
+   不一致才提示「服务端需要重新部署」，避免改完却以为没生效。
+   注意：网络不通（DNS 污染、加速器、离线）不能当成「服务端落后」，
+   所以用 schemaState 区分四种情况，只有拿到明确答复才判定落后。 */
+var SCHEMA_WANT = "1.22";
+var schemaServer = "";      /* 服务端上报的结构版本 */
+var schemaState = "idle";   /* idle | ok | stale | missing | neterr */
+var schemaChecked = false;
+var schemaSeq = 0;          /* 序号：只采纳最新一次检查的结果，避免先发后至的旧响应把新结果写回去 */
+function cloudCheckSchema(force){
+  if(!CLOUD_ON) return Promise.resolve(null);
+  if(schemaChecked && !force) return Promise.resolve(schemaServer);
+  schemaChecked = true;
+  var seq = ++schemaSeq;
+  /* 写状态前先确认还是最新一次检查 */
+  var put = function(state, ver){
+    if(seq !== schemaSeq) return;
+    schemaState = state;
+    schemaServer = ver;
+  };
+  return fetch(CLOUD_URL + "/rest/v1/rpc/schema_version", {
+    method: "POST",
+    headers: cloudHeaders(),
+    cache: "no-store",
+    body: "{}"
+  }).then(function(res){
+    if(res.status === 404){
+      /* 函数不存在：确定是旧版服务端，需要重新部署 */
+      put("missing", "");
+      return "";
+    }
+    return res.text().then(function(text){
+      if(!res.ok){
+        put("neterr", schemaServer);
+        return "";
+      }
+      var data = null;
+      try { data = text ? JSON.parse(text) : null; } catch(e){ data = null; }
+      if(typeof data !== "string"){
+        put("missing", "");
+        return "";
+      }
+      put(data === SCHEMA_WANT ? "ok" : "stale", data);
+      return data;
+    });
+  }).catch(function(){
+    /* 请求本身失败（离线/DNS/被拦截）：状态未知，不报警 */
+    put("neterr", schemaServer);
+    return "";
+  });
+}
+function schemaStale(){
+  if(!CLOUD_ON) return false;
+  return schemaState === "stale" || schemaState === "missing";
 }
 function syncFootHtml(){
 var localText = syncMeta.localAt ? fmtSyncTime(syncMeta.localAt) : "尚未保存";
@@ -8638,6 +8699,12 @@ var syncCard = '<section class="card sync-card">'
 +     '<span>自动云同步</span></label>'
 +     '<i>关闭后停止自动轮询与自动上传，只在本机保存（仍可点上方「手动云同步」临时同步一次）。</i>'
 +   '</div>'
++   (function(){
+       if(!(CLOUD_ON && schemaChecked && schemaStale())) return '';
+       return '<div class="sync-alert schema-stale"><b>⚠️ 服务端需要重新部署</b><span>服务端结构版本 '
+         + (schemaServer ? esc(schemaServer) : '未部署') + '，网页需要 ' + esc(SCHEMA_WANT) + '</span>'
+         + '<span>请在 Supabase 的 SQL Editor 整段运行最新的 supabase-schema.sql，或在本机运行 apply-schema 脚本。</span></div>';
+     })()
 +   (cloudAnomaly || cloudLastError ? '<div class="sync-alert"><b>⚠️ 最近一次异常</b><span>'+esc(cloudAnomaly || cloudLastError)+'</span>'
 +     + (readRollbackSnapshots().length ? '<button class="btn btn-sm" data-act="rollbackRestore">恢复到上一次同步前</button>' : '')+'</div>' : '')
    + (function(){
@@ -8943,6 +9010,10 @@ if(qt) qt.addEventListener("keydown", onQuoteEnter);
 if(qb) qb.addEventListener("keydown", onQuoteEnter);
 }
 if(r === "dev"){
+/* 进入同步设置时顺便核对服务端结构版本，发现落后就刷新出提示 */
+if(CLOUD_ON && currentRole && !schemaChecked){
+cloudCheckSchema().then(function(){ if(schemaStale()) renderPage(); });
+}
 /* 反馈搜索/筛选：只重绘列表容器，保留搜索框焦点与输入 */
 var iq = $("issueQuery"), iff = $("issueFilter");
 var refreshIssueList = function(){
@@ -10616,7 +10687,10 @@ readRollbackSnapshots: readRollbackSnapshots,
 saveDailySnapshot: saveDailySnapshot,
 readDailySnapshots: readDailySnapshots,
 restoreDailySnapshot: restoreDailySnapshot,
-restoreRollbackSnapshot: restoreRollbackSnapshot
+restoreRollbackSnapshot: restoreRollbackSnapshot,
+schemaWant: function(){ return SCHEMA_WANT; },
+schemaState: function(){ return schemaState; },
+schemaCheck: cloudCheckSchema
 };
 }
 })();

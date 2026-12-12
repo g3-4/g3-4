@@ -1,11 +1,16 @@
 -- 班级管理系统 · Supabase 云端同步初始化脚本
 -- 在 Supabase Dashboard -> SQL Editor 中整段粘贴并 Run 一次即可。
+-- 也可以在本机双击 D:\client-build\tools\apply-schema.bat 自动部署（不用打开网页）。
 -- 默认管理员密码仍是 123；登录后在「设置」里修改。
 -- v1.21：网页端已移除内置的学生名单与教师名单，成员信息只存在于云端数据里；
 --        同时客户端增加了请求节流与失败退避，降低被反复刷新耗尽免费额度的风险。
 -- v1.22：云同步改为「服务端按 id 合并」（merge_records_jsonb），save_state 不再整份覆盖；
 --        客户端也做了同样的合并，并在应用云端数据前校验结构与记录数、保留本机回滚快照；
 --        新增「自动云同步」总开关，关闭后纯本地运行、不产生任何云端请求。
+--        新增 schema_version() 结构版本标记：网页端会比对它，发现服务端落后就在
+--        同步设置里提示「服务端需要重新部署」，避免改完却以为没生效。
+--        !! 以后每次改动本文件的结构，都要同步修改 schema_version() 的返回值和
+--        index.html 里的 SCHEMA_WANT，两边必须一致。
 --        注意（已知风险，按需求暂不处理）：publishable key 必须写在静态网页里，
 --        因此任何拿到网页源码的人都可能以 anon 身份读取 class_state.payload。
 --        这里保留只读 RLS 是为了不加访问码也能正常拉取数据；如需更严格的隔离，
@@ -568,6 +573,18 @@ $$;
 
 revoke all on function public.create_manual_backup(text) from public;
 grant execute on function public.create_manual_backup(text) to anon, authenticated;
+
+-- 结构版本标记：客户端 / 自动部署脚本用它判断「服务端是否已经更新」。
+-- 每次改动本文件的结构（新表、新列、新函数、合并规则变化）都必须同步修改下面的返回值，
+-- 否则 apply-schema 会认为服务端已是最新而跳过部署。
+create or replace function public.schema_version()
+returns text
+language sql
+immutable
+as $$ select '1.22'::text $$;
+
+revoke all on function public.schema_version() from public;
+grant execute on function public.schema_version() to anon, authenticated;
 
 -- 每天 UTC 16:00 = 北京时间次日 00:00；若 pg_cron 未启用会给出提示，不影响手动云同步。
 do $$
