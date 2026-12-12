@@ -3791,13 +3791,13 @@ function homeworkVisibleOn(h, date){
  return h.date <= date && end >= date;
 }
 var CHANGELOG = [
-{ date:"2026-12-12", ver:"v1.25", title:"仓库迁移到 g3-4 组织，更新项目内所有地址", items:[
+{ date:"2026-12-12", ver:"v1.22.4", title:"仓库迁移到 g3-4 组织，更新项目内所有地址", items:[
 "项目从个人账号 `ahhhhhn0Q932/g3-4` 迁移到组织仓库 `g3-4/g3-4`。GitHub 会自动重定向仓库页面的旧链接，但**不会重定向 GitHub Pages 站点**——旧的 <https://ahhhhhn0Q932.github.io/g3-4/> 已返回 404，新地址为 <https://g3-4.github.io/g3-4/>。",
 "更新项目内硬编码的地址：`GITHUB_URL` 常量、维护页显示的「GitHub 仓库」文案、`auto-save-file.zip` 与 `LOCAL_BACKUP_GUIDE.md` 的链接全部指向新仓库；维护页的 GitHub / Releases 按钮由 `GITHUB_URL` 自动拼出，改一处即全部生效。",
 "README.md 与 CLOUD_SETUP.md 中的在线访问地址、代码仓库、客户端下载、Releases 链接同步更新为新地址。",
 "说明：本机 localStorage 的键名（`g3-4_device_id_v1`、`g3-4_remember_login_v1`、`g3-4-master-v1:` 等）**有意保持不变**，否则等同于所有用户的本地数据、设备标识与「记住登录」状态全部失效。`supabase-schema.sql` 与云同步地址不受仓库迁移影响，无需重新部署。"
 ]},
-{ date:"2026-12-12", ver:"v1.24", title:"云端状态不再误报异常：请求超时、错误分级与静默重试", items:[
+{ date:"2026-12-12", ver:"v1.22.3", title:"云端状态不再误报异常：请求超时、错误分级与静默重试", items:[
 "给所有云端请求加超时：此前请求没有任何超时控制，网络一卡就一直挂着、界面看着像死掉；现在每个请求最多等 15 秒，超时立刻中止并进入自动重试退避。",
 "错误分级：把「网络慢/抖动」和「服务端真的报错」分开。网络类失败（连接超时、TLS 握手失败、HTTP 5xx、408、429）显示为「网络不稳定 · 重试中」，用琥珀色而不是红色；只有服务端明确返回错误（HTTP 4xx、管理员密码错误、结构缺失）才显示红色「云端异常」。底部状态栏、首页云状态点、开发页状态点三处同步改为这套分级。",
 "自动轮询失败不再弹窗：后台每两分钟的定时同步属于自动行为，此前每次网络抖动都会弹一个「读取云端数据失败」的提示、并在状态栏挂上红字，等于每两分钟骚扰一次。现在自动轮询失败完全静默，只有手动读取备份/手动同步失败才提示。",
@@ -3805,13 +3805,13 @@ var CHANGELOG = [
 "诊断背景（供参考）：实测本机到 Supabase 的链路存在间歇性抖动，12 次请求里 6 次延迟 15-18 秒（卡在 TCP 连接或 TLS 握手阶段，不是 Supabase 处理慢），对照组 github/baidu/supabase.com 都在 250ms 内正常，DNS 解析结果也是正确的 Cloudflare 地址、没有污染。因此本次改动只能让界面不误报、并让请求能自动恢复，无法消除线路本身的抖动——如仍频繁卡顿，建议关闭或调整加速器的代理规则。",
 "说明：本次只改前端请求层与显示逻辑，未改动数据结构与合并规则，`supabase-schema.sql` 无需重新部署，服务端结构版本仍为 1.22。"
 ]},
-{ date:"2026-12-12", ver:"v1.23", title:"修复作业在截止日看不到、同步改动审计", items:[
+{ date:"2026-12-12", ver:"v1.22.2", title:"修复作业在截止日看不到、同步改动审计", items:[
 "修复「作业在截止日那天看不到」：历史回看、首页今日作业数、月历小圆点、日志归档四处原先只匹配「布置日」，而今日作业视图匹配的是「布置日→截止日」整段区间，两边口径不一致；现在统一按可见区间计算。典型症状是 12-05 布置、12-06 截止的作业，在 12-06 当天回看时一条都显示不出来，看起来就像被吞掉了。",
 "归档补全：作业的可见区间内每一天都会进归档（12-05 布置、12-06 截止的作业，12-06 也会有归档记录），并且归档改为「只增不删」——当前记录被清空时不再删掉历史归档，避免回看旧日期突然空白。",
 "新增「同步与改动审计」：每次云同步合并、以及每次本机增删都会记一条审计（时间、原因、各集合新增/移除了几条、被移除和新增的条目名称），保留最近 40 条，在「开发-维护」页的同步设置里查看，可一键清空。以后再出现「某天的记录莫名不见」，可以直接在这里看到是哪一次操作动的。",
 "说明：本次没有改动云同步的合并逻辑与数据结构，`supabase-schema.sql` 无需重新部署，服务端结构版本仍为 1.22。"
 ]},
-{ date:"2026-12-12", ver:"v1.22", title:"云同步改为合并写入、异常保护与自动同步开关", items:[
+{ date:"2026-12-12", ver:"v1.22.1", title:"云同步改为合并写入、异常保护与自动同步开关", items:[
 "云同步改为「按 id 合并」：云端写回和拉取都不再整份覆盖，作业、提醒、调课、链接、回声洞、生日、教师、分组、请假、留言、反馈逐条按 id 并集合并，冲突取更新时间较新的一条，任何一端独有的记录都会保留。这是此前「每天数据随时消失」的主因。",
 "服务端同样合并：`supabase-schema.sql` 新增通用函数 `merge_records_jsonb(cur, incoming, sort, desc)`，`save_state` 的管理员与访客分支都改为逐集合合并，多设备 / 多角色同时编辑不再互相覆盖。**需管理员在 Supabase SQL Editor 重新整段运行 `supabase-schema.sql` 才会生效。**",
 "删除改为「墓碑」同步：单条删除除了从本机移除，还会记录一条删除标记（`store.deleted`，形如 `{集合名:{记录id:删除时间}}`），随数据一起同步，避免别的设备把已删的作业、提醒、链接、留言等又同步回来复活；删除后又被编辑过的记录会保留（编辑时间晚于删除时间）。墓碑体积很小、只增不减。",
@@ -4044,7 +4044,7 @@ cloudFailStreak = Math.min(6, cloudFailStreak + 1);
 var wait = Math.min(300000, 10000 * Math.pow(2, cloudFailStreak));
 cloudNextAllowed = Date.now() + wait;
 }
-/* ===== 云端请求：超时控制 + 错误分级（v1.24） =====
+/* ===== 云端请求：超时控制 + 错误分级（v1.22.3） =====
    本机到 Supabase 的链路存在间歇性抖动（实测约半数请求在 TCP/TLS 阶段卡十几秒），
    这类"网络慢"和"服务端真出错"要分开处理，否则每两分钟就闪一次红色"云端异常"。 */
 var CLOUD_TIMEOUT_MS = 15000;
@@ -6303,7 +6303,7 @@ else if(m && m.classList.contains("show")) hideEgg();
 }
 /* ================= 归档 ================= */
 function buildSnapshot(date){
-/* 归档同样按「可见区间」收录，保证回看历史日期时与当天看到的一致（v1.23 修复） */
+/* 归档同样按「可见区间」收录，保证回看历史日期时与当天看到的一致（v1.22.2 修复） */
 var hw = store.homeworks.filter(function(h){ return homeworkVisibleOn(h, date); })
 .map(function(h){ return { subject:h.subject, title:h.title, note:h.note||"" }; });
 var exNames = {};
@@ -6326,7 +6326,7 @@ return { homeworks:hw, leaves:lv, reminders:rm, birthdays:bd, messages:msg, swap
 function archiveAll(){
 var set = {};
 /* 作业要把它「可见区间」里的每一天都纳入：12-05 布置、12-06 截止的作业，
-   12-06 这天也应该出现在归档里，否则回看 12-06 会一片空白（v1.23 修复）。 */
+   12-06 这天也应该出现在归档里，否则回看 12-06 会一片空白（v1.22.2 修复）。 */
 store.homeworks.forEach(function(h){
   if(!h.date) return;
   set[h.date] = 1;
@@ -6348,7 +6348,7 @@ var snap = buildSnapshot(d);
 var has = snap.homeworks.length || snap.leaves.length || snap.reminders.length
 || snap.birthdays.length || snap.messages.length || (snap.swaps||[]).length;
 /* 只增不删：已经归档过的日期即使当前记录被清空，也保留当时的内容，
-   否则回看历史时会突然变成空白（v1.23 修复）。 */
+   否则回看历史时会突然变成空白（v1.22.2 修复）。 */
 if(has) store.archive[d] = snap;
 });
 }
@@ -7056,7 +7056,7 @@ return '<section class="card cal-card mini area-cal">'
 /* 历史日期的作业：只读展示，不显示录入框 */
 function renderHwHistory(dateStr){
   /* 与今日视图保持同一口径：按「可见区间」匹配，而不是只匹配布置日。
-     否则 12-05 布置、12-06 截止的作业，回看 12-06 时会一条都看不到（v1.23 修复）。 */
+     否则 12-05 布置、12-06 截止的作业，回看 12-06 时会一条都看不到（v1.22.2 修复）。 */
   var arr = store.homeworks.filter(function(h){ return homeworkVisibleOn(h, dateStr); });
   if(!arr.length) return '<div class="empty"><span class="big">📚</span>这天没有布置作业</div>';
   arr.sort(function(a,b){ return (a.created||0) - (b.created||0); });
