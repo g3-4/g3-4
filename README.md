@@ -2,9 +2,9 @@
 
 一个面向班级日常管理的一体化网页应用：作业、请假、提醒、班级日志、工具箱、激励语句和云端同步都集中在一个页面里。项目采用单文件 HTML + CSS + JavaScript 实现，打开即用，数据默认保存在浏览器本地，也可接入 Supabase 实现多设备同步。
 
-- 在线访问：<https://ahhhhhn0Q932.github.io/g3-4/>
-- 代码仓库：<https://github.com/ahhhhhn0Q932/g3-4>
-- 客户端下载：<https://github.com/ahhhhhn0Q932/g3-4/releases>
+- 在线访问：<https://g3-4.github.io/g3-4/>
+- 代码仓库：<https://github.com/g3-4/g3-4>
+- 客户端下载：<https://github.com/g3-4/g3-4/releases>
 - 云端配置说明：[CLOUD_SETUP.md](CLOUD_SETUP.md)
 
 ## 客户端（Windows / Android）
@@ -16,7 +16,7 @@
 | Windows | `ClassApp-Windows-v1.21.2.zip` | 解压双击 `ClassApp.exe`，单文件免安装；数据存在 exe 同级 `data\`，替换同级 `index.html` 即可热更新 |
 | Android | `ClassApp-Android-v1.21.2-debug.apk` | 安装需允许「安装未知来源应用」；含原生导出（写入系统「下载」）与沉浸式全屏桥接 |
 
-两端都从 GitHub Releases 下载：<https://github.com/ahhhhhn0Q932/g3-4/releases/tag/v1.21.2>
+两端都从 GitHub Releases 下载：<https://github.com/g3-4/g3-4/releases/tag/v1.21.2>
 
 - 同步方式与网页版相同，直连 Supabase；Windows 以 `http://127.0.0.1:<端口>` 为 origin，Android 以 `https://localhost` 为 origin，实测 CORS 均可用，无需中转。
 - Android 目前为 **debug 签名**（本机安全策略不允许生成 release keystore），可正常安装使用，但不能上架应用商店。
@@ -210,6 +210,13 @@
 > **致歉：** 因维护差错与服务器异常导致数据丢失，特此道歉。
 
 > **招募：** 现在招募有能力维护的人员，有意向者请加 QQ 群：1137173812。
+
+### v1.25 · 仓库迁移到 g3-4 组织（2026-12-12）
+
+- 项目从个人账号 `ahhhhhn0Q932/g3-4` 迁移到组织仓库 `g3-4/g3-4`。
+- **GitHub Pages 地址已变更**：旧地址 <https://ahhhhhn0Q932.github.io/g3-4/> 返回 404，新地址为 <https://g3-4.github.io/g3-4/>。GitHub 会自动重定向仓库页面的旧链接，但不会重定向 Pages 站点，之前分享出去的旧页面链接已失效。
+- 项目内硬编码地址（应用维护页的 GitHub / Releases 按钮、`auto-save-file.zip`、`LOCAL_BACKUP_GUIDE.md` 链接、本文件与 `CLOUD_SETUP.md` 的地址）均已更新。
+- 云同步（Supabase）与本地数据存储不受影响；localStorage 键名有意保持不变，避免用户本地数据与登录状态失效。
 
 ### v1.24 · 云端状态不再误报异常：请求超时、错误分级与静默重试（2026-12-12）
 

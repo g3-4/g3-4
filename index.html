@@ -3791,6 +3791,12 @@ function homeworkVisibleOn(h, date){
  return h.date <= date && end >= date;
 }
 var CHANGELOG = [
+{ date:"2026-12-12", ver:"v1.25", title:"仓库迁移到 g3-4 组织，更新项目内所有地址", items:[
+"项目从个人账号 `ahhhhhn0Q932/g3-4` 迁移到组织仓库 `g3-4/g3-4`。GitHub 会自动重定向仓库页面的旧链接，但**不会重定向 GitHub Pages 站点**——旧的 <https://ahhhhhn0Q932.github.io/g3-4/> 已返回 404，新地址为 <https://g3-4.github.io/g3-4/>。",
+"更新项目内硬编码的地址：`GITHUB_URL` 常量、维护页显示的「GitHub 仓库」文案、`auto-save-file.zip` 与 `LOCAL_BACKUP_GUIDE.md` 的链接全部指向新仓库；维护页的 GitHub / Releases 按钮由 `GITHUB_URL` 自动拼出，改一处即全部生效。",
+"README.md 与 CLOUD_SETUP.md 中的在线访问地址、代码仓库、客户端下载、Releases 链接同步更新为新地址。",
+"说明：本机 localStorage 的键名（`g3-4_device_id_v1`、`g3-4_remember_login_v1`、`g3-4-master-v1:` 等）**有意保持不变**，否则等同于所有用户的本地数据、设备标识与「记住登录」状态全部失效。`supabase-schema.sql` 与云同步地址不受仓库迁移影响，无需重新部署。"
+]},
 { date:"2026-12-12", ver:"v1.24", title:"云端状态不再误报异常：请求超时、错误分级与静默重试", items:[
 "给所有云端请求加超时：此前请求没有任何超时控制，网络一卡就一直挂着、界面看着像死掉；现在每个请求最多等 15 秒，超时立刻中止并进入自动重试退避。",
 "错误分级：把「网络慢/抖动」和「服务端真的报错」分开。网络类失败（连接超时、TLS 握手失败、HTTP 5xx、408、429）显示为「网络不稳定 · 重试中」，用琥珀色而不是红色；只有服务端明确返回错误（HTTP 4xx、管理员密码错误、结构缺失）才显示红色「云端异常」。底部状态栏、首页云状态点、开发页状态点三处同步改为这套分级。",
@@ -4004,7 +4010,7 @@ var CHANGELOG = [
 "今日总览新增月历和历史回看。"
 ]}
 ];
-var GITHUB_URL = "https://github.com/ahhhhhn0Q932/g3-4";
+var GITHUB_URL = "https://github.com/g3-4/g3-4";
 var GITHUB_ICON = '<svg class="gh-ico" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.012 8.012 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>';
 /* ================= 云端同步配置 ================= */
 /* publishable key 本来就是公开的；管理员密码只以哈希形式保存在 Supabase。 */
@@ -8945,10 +8951,10 @@ var syncCard = '<section class="card sync-card">'
 +     '<a href="https://ahhhhhn.lanzouv.com/i483l4gwgmyf" target="_blank" rel="noopener">https://ahhhhhn.lanzouv.com/i483l4gwgmyf</a>'
 +     '<b>密码：nsfz</b></div>'
 +   '<div class="sync-download"><span>GitHub 最新版</span>'
-+     '<a href="https://github.com/ahhhhhn0Q932/g3-4/raw/main/auto-save-file.zip" target="_blank" rel="noopener">auto-save-file.zip</a>'
++     '<a href="https://github.com/g3-4/g3-4/raw/main/auto-save-file.zip" target="_blank" rel="noopener">auto-save-file.zip</a>'
 +     '<b>免密码</b></div>'
 +   '<div class="sync-download"><span>使用教程</span>'
-+     '<a href="https://github.com/ahhhhhn0Q932/g3-4/blob/main/LOCAL_BACKUP_GUIDE.md" target="_blank" rel="noopener">LOCAL_BACKUP_GUIDE.md</a>'
++     '<a href="https://github.com/g3-4/g3-4/blob/main/LOCAL_BACKUP_GUIDE.md" target="_blank" rel="noopener">LOCAL_BACKUP_GUIDE.md</a>'
 +     '<b>安装 / 恢复 / 卸载</b></div>'
 +   '<div class="pref-grid" style="margin-top:14px">'
 +     '<div class="pref-row"><label>自动云同步间隔</label><select id="syncInterval">'
@@ -8977,7 +8983,7 @@ var maintCard = '<section class="card maint-card">'
 +   '<div class="maint-notice apology"><b>致歉</b>因维护差错与服务器异常导致数据丢失，特此道歉</div>'
 +   '<div class="maint-notice recruit"><b>招募</b>现在招募有能力维护的人员，有意向者请加QQ群：1137173812</div>'
 +   '<div class="maint-repo" style="margin-top:8px">'
-+     '<div class="repo-meta"><b>GitHub 仓库</b><span>ahhhhhn0Q932/g3-4 · 源码、更新日志与部署</span></div>'
++     '<div class="repo-meta"><b>GitHub 仓库</b><span>g3-4/g3-4 · 源码、更新日志与部署</span></div>'
 +     '<a class="repo-link" href="'+esc(GITHUB_URL)+'" target="_blank" rel="noopener noreferrer">'+GITHUB_ICON+'<span>GitHub</span></a>'
 +     '<a class="repo-link" href="'+esc(GITHUB_URL)+'/releases" target="_blank" rel="noopener noreferrer">'+GITHUB_ICON+'<span>Releases</span></a>'
 +   '</div>'
