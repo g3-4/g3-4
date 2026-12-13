@@ -9494,44 +9494,63 @@ body[data-skin] .sync-log-row .names i.x{
       "</div>"
     );
   }
+  /* 科目 → 输入栏元素 id 后缀：内置科目用序号，旧数据里的自定义科目用内容哈希。
+   每科一栏、id 全局唯一，getElementById 不会再串到别科去。 */
+  function hwSubKey(sub) {
+    for (var i = 0; i < SUBJECTS.length; i++) {
+      if (SUBJECTS[i].name === sub) return String(i);
+    }
+    var s = String(sub || "");
+    var h = 0;
+    for (var j = 0; j < s.length; j++) h = (h * 31 + s.charCodeAt(j)) | 0;
+    return "x" + (h >>> 0).toString(36);
+  }
+
+  /* 按科目找到对应的常驻增加栏（不拼属性选择器，自定义科目含特殊字符也安全） */
+  function hwAddPanelBySub(sub) {
+    var panels = document.querySelectorAll("#hwArea .hw-add-bar");
+    for (var i = 0; i < panels.length; i++) {
+      if (panels[i].getAttribute("data-sub") === sub) return panels[i];
+    }
+    return null;
+  }
   /* 常驻增加栏：每科作业下方固定一条输入栏，添加完继续留着，不折叠、不重复弹出
    草稿只在本机有效：切页/刷新回来，未提交的内容会填回输入框 */
   function hwAddBarHtml(sub) {
     var t = todayStr();
-    var d = hwDraftAdd && hwDraftAdd.sub === sub ? hwDraftAdd : null;
+    var key = hwSubKey(sub);
+    var d = hwDraftAdd && hwDraftAdd[sub] ? hwDraftAdd[sub] : null;
     var minVal = d && d.min ? esc(d.min) : "";
     var dueChk = !!(d && d.dueChk);
     var dueVal = d && d.due ? esc(d.due) : t;
     return (
-      '<div class="hw-add-panel hw-add-bar" data-sub="' +
-      esc(sub) +
-      '">' +
-      '<input type="text" class="hw-add-title" id="hwAddTitle" maxlength="200" placeholder="写' +
+      '<div class="hw-add-panel hw-add-bar" data-sub="' + esc(sub) + '">' +
+      '<input type="text" class="hw-add-title" id="hwAddTitle_' + key + '" maxlength="200" placeholder="写' +
       esc(sub) +
       '作业内容，回车添加" value="' +
       (d ? esc(d.title) : "") +
       '">' +
       '<div class="hw-add-fields">' +
-      '<label>建议时长 <input type="number" id="hwAddMin" min="1" max="600" step="5" placeholder="30" value="' +
+      '<label>建议时长 <input type="number" id="hwAddMin_' + key + '" min="1" max="600" step="5" placeholder="30" value="' +
       minVal +
       '"> 分钟</label>' +
-      '<label><input type="checkbox" id="hwAddDueChk"' +
+      '<label><input type="checkbox" id="hwAddDueChk_' + key + '"' +
       (dueChk ? " checked" : "") +
-      "> 截止日期" +
+      '> 截止日期' +
       (homeworkMode() === "submit" ? "（提交日为次日）" : "") +
-      "</label>" +
-      '<input type="date" id="hwAddDue" value="' +
+      '</label>' +
+      '<input type="date" id="hwAddDue_' + key + '" value="' +
       dueVal +
       '" min="' +
       t +
       '"' +
       (dueChk ? "" : " disabled") +
-      ">" +
-      "</div>" +
+      '>' +
+      '</div>' +
       '<div class="hw-add-actions">' +
-      '<button class="hw-mini add" data-act="hwAddSave">添加</button>' +
-      "</div>" +
-      "</div>"
+      '<button class="hw-mini add" data-act="hwAddSave" data-sub="' + esc(sub) + '">添加</button>' +
+      '</div>' +
+      '</div>'
     );
   }
   /* 编辑面板：点作业右上角的 ✎ 展开，只改时长和截止日期，标题保持就地编辑 */
@@ -12851,23 +12870,42 @@ body[data-skin] .sync-log-row .names i.x{
   /* 作业增加栏 / 编辑面板的草稿：只写本机 localStorage，不参与云同步，也不进 store
    切界面、刷新、关掉浏览器再回来，写到一半的内容都还在 */
   var HW_DRAFT_KEY = "gaoer3_hw_draft_v1";
-  var hwDraftAdd = null; /* { sub, title, min, dueChk, due } */
+  var hwDraftAdd = {}; /* { 科目: { title, min, dueChk, due } }，每科一份草稿，互不覆盖 */
   var hwDraftEdit = null; /* { id, min, dueChk, due } */
+
   function readHwDrafts() {
     try {
       var raw = window.localStorage.getItem(HW_DRAFT_KEY);
       var o = raw ? JSON.parse(raw) : null;
       if (o && typeof o === "object") {
-        hwDraftAdd = o.add && typeof o.add === "object" ? o.add : null;
+        var add = o.add;
+        hwDraftAdd = {};
+        if (add && typeof add === "object") {
+          if (typeof add.sub === "string") {
+            /* 旧版只存一科草稿：转成按科目的映射，内容不丢 */
+            if (add.sub) {
+              hwDraftAdd[add.sub] = {
+                title: String(add.title || ""),
+                min: String(add.min || ""),
+                dueChk: !!add.dueChk,
+                due: String(add.due || ""),
+              };
+            }
+          } else {
+            hwDraftAdd = add;
+          }
+        }
         hwDraftEdit = o.edit && typeof o.edit === "object" ? o.edit : null;
       }
     } catch (e) {
       /* 存储不可用时当作没有草稿 */
     }
   }
+
   function saveHwDrafts() {
     try {
-      if (!hwDraftAdd && !hwDraftEdit) {
+      var hasAdd = Object.keys(hwDraftAdd || {}).length > 0;
+      if (!hasAdd && !hwDraftEdit) {
         window.localStorage.removeItem(HW_DRAFT_KEY);
         return;
       }
@@ -12876,26 +12914,31 @@ body[data-skin] .sync-log-row .names i.x{
       /* 存不下就算了，不影响正常使用 */
     }
   }
-  /* 把当前 DOM 里正在编辑的内容收进草稿（切页 / 关闭前调用） */
+
   function captureHwDrafts() {
-    var panel = document.querySelector("#hwArea .hw-add-bar");
-    if (panel) {
-      var t = $("hwAddTitle"),
-        m = $("hwAddMin"),
-        c = $("hwAddDueChk"),
-        d = $("hwAddDue");
+    /* 每科的增加栏都收一遍：添加某一科时，其他科写到一半的内容原样保留 */
+    var panels = document.querySelectorAll("#hwArea .hw-add-bar");
+    for (var i = 0; i < panels.length; i++) {
+      var sub = panels[i].getAttribute("data-sub") || "";
+      if (!sub) continue;
+      var key = hwSubKey(sub);
+      var t = $("hwAddTitle_" + key);
+      var m = $("hwAddMin_" + key);
+      var c = $("hwAddDueChk_" + key);
+      var d = $("hwAddDue_" + key);
       var any =
-        (t && String(t.value || "").trim() !== "") || (m && String(m.value || "").trim() !== "") || (c && c.checked);
+        (t && String(t.value || "").trim() !== "") ||
+        (m && String(m.value || "").trim() !== "") ||
+        (c && c.checked);
       if (any) {
-        hwDraftAdd = {
-          sub: panel.getAttribute("data-sub") || "",
+        hwDraftAdd[sub] = {
           title: t ? String(t.value || "") : "",
           min: m ? String(m.value || "") : "",
           dueChk: !!(c && c.checked),
           due: d ? String(d.value || "") : "",
         };
-      } else if (hwDraftAdd && hwDraftAdd.sub === (panel.getAttribute("data-sub") || "")) {
-        hwDraftAdd = null;
+      } else {
+        delete hwDraftAdd[sub];
       }
     }
     var ep = document.querySelector("#hwArea .hw-edit-panel");
@@ -13099,45 +13142,54 @@ body[data-skin] .sync-log-row .names i.x{
         /* +4 补上 1.5px 边框，避免最后一行被裁掉 */
         if (el.scrollHeight > 0) el.style.height = el.scrollHeight + 4 + "px";
       };
-      /* 常驻增加栏：回车添加、Esc 清空，勾选日期才启用日期框；添加完仍留在原位 */
-      var addTitle = $("hwAddTitle");
-      if (addTitle) {
-        addTitle.addEventListener("keydown", function (e) {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            saveHwAdd();
-          } else if (e.key === "Escape") {
-            e.preventDefault();
-            addTitle.value = "";
+      /* 常驻增加栏：每科一栏，各自绑定回车添加 / Esc 清空 / 日期开关 / 草稿，
+        不再只绑第一栏（以前只有语文那栏能回车，别科点「添加」读到的也是语文的空输入框） */
+      var bars = document.querySelectorAll("#hwArea .hw-add-bar");
+      for (var bi = 0; bi < bars.length; bi++) {
+        (function (panel) {
+          var sub = panel.getAttribute("data-sub") || "";
+          var key = hwSubKey(sub);
+          var addTitle = $("hwAddTitle_" + key);
+          var addMin = $("hwAddMin_" + key);
+          var dueChk = $("hwAddDueChk_" + key);
+          var dueInp = $("hwAddDue_" + key);
+          if (addTitle) {
+            addTitle.addEventListener("keydown", function (e) {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                saveHwAdd(sub);
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                addTitle.value = "";
+                captureHwDrafts();
+              }
+            });
           }
-        });
-        var addMin = $("hwAddMin");
-        if (addMin)
-          addMin.addEventListener("keydown", function (e) {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              saveHwAdd();
-            }
+          if (addMin) {
+            addMin.addEventListener("keydown", function (e) {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                saveHwAdd(sub);
+              }
+            });
+          }
+          if (dueChk && dueInp) {
+            dueChk.addEventListener("change", function () {
+              dueInp.disabled = !dueChk.checked;
+              if (!dueChk.checked) {
+                dueInp.value = todayStr();
+              } else {
+                if (!dueInp.value) dueInp.value = todayStr();
+                dueInp.focus();
+              }
+            });
+          }
+          /* 输入内容随时存本机草稿，切页回来还在 */
+          [addTitle, addMin, dueInp].forEach(function (el) {
+            if (el) el.addEventListener("input", captureHwDrafts);
           });
-        var dueChk = $("hwAddDueChk"),
-          dueInp = $("hwAddDue");
-        if (dueChk && dueInp) {
-          dueChk.addEventListener("change", function () {
-            dueInp.disabled = !dueChk.checked;
-            if (!dueChk.checked) {
-              dueInp.value = todayStr();
-            } else {
-              if (!dueInp.value) dueInp.value = todayStr();
-              dueInp.focus();
-            }
-          });
-        }
-        /* 输入内容随时存本机草稿，切页回来还在 */
-        ["hwAddTitle", "hwAddMin", "hwAddDue"].forEach(function (id) {
-          var el = $(id);
-          if (el) el.addEventListener("input", captureHwDrafts);
-        });
-        if (dueChk) dueChk.addEventListener("change", captureHwDrafts);
+          if (dueChk) dueChk.addEventListener("change", captureHwDrafts);
+        })(bars[bi]);
       }
       /* 编辑面板：只改时长和截止日期 */
       var editMin = $("hwEditMin"),
@@ -13434,17 +13486,22 @@ body[data-skin] .sync-log-row .names i.x{
     });
   }
   /* 常驻增加栏：保存作业内容、建议时长和日期。保存后面板不收起，清空输入继续添加 */
-  function saveHwAdd() {
+  function saveHwAdd(sub) {
     if (!canEdit("homework")) {
       editGuard("homework");
       return;
     }
-    /* 常驻栏用面板上的 data-sub 定位科目，不再依赖 hwAddSubject，避免重复弹出 */
-    var panel = document.querySelector("#hwArea .hw-add-bar");
+    sub = String(sub || "");
+    /* 没带科目时（兜底），取当前焦点所在的增加栏 */
+    if (!sub) {
+      var ae = document.activeElement;
+      var p = ae && ae.closest ? ae.closest("#hwArea .hw-add-bar") : null;
+      if (p) sub = p.getAttribute("data-sub") || "";
+    }
+    var panel = hwAddPanelBySub(sub);
     if (!panel) return;
-    var sub = panel.getAttribute("data-sub") || "";
-    if (!sub) return;
-    var titleEl = $("hwAddTitle");
+    var key = hwSubKey(sub);
+    var titleEl = $("hwAddTitle_" + key);
     var v = titleEl ? String(titleEl.value || "").trim() : "";
     if (!v) {
       toast("先写点作业内容再添加吧", "✏️");
@@ -13452,7 +13509,7 @@ body[data-skin] .sync-log-row .names i.x{
       return;
     }
     var minutes = "";
-    var minEl = $("hwAddMin");
+    var minEl = $("hwAddMin_" + key);
     if (minEl && String(minEl.value || "").trim() !== "") {
       var n = parseInt(minEl.value, 10);
       if (isNaN(n) || n <= 0) {
@@ -13465,20 +13522,23 @@ body[data-skin] .sync-log-row .names i.x{
     }
     var due = todayStr();
     var duePicked = false;
-    var chk = $("hwAddDueChk"),
-      dueEl = $("hwAddDue");
+    var chk = $("hwAddDueChk_" + key),
+      dueEl = $("hwAddDue_" + key);
     if (chk && chk.checked) {
       due = dueEl && dueEl.value ? dueEl.value : todayStr();
       if (due < todayStr()) due = todayStr();
       duePicked = true;
     }
     pushHomework(sub, v, minutes, due, duePicked);
-    /* 保存后留在原处继续添加：清空草稿、跳过恢复、重绘后把焦点放回输入框 */
-    hwDraftAdd = null;
+    /* 先把各科正在写的内容都收进草稿，再只清掉本科这一份；
+      其他科写到一半的第二条不会因为这次重绘被冲掉 */
+    captureHwDrafts();
+    delete hwDraftAdd[sub];
+    saveHwDrafts();
     skipDraft = true;
     commit();
     renderPage();
-    var again = $("hwAddTitle");
+    var again = $("hwAddTitle_" + key);
     if (again) again.focus();
     toast(sub + " 加了一条", "📚");
   }
@@ -14674,7 +14734,7 @@ body[data-skin] .sync-log-row .names i.x{
         break;
       case "hwAddSave":
         if (!canEdit("homework")) break;
-        saveHwAdd();
+        saveHwAdd(el.getAttribute("data-sub") || "");
         break;
       case "hwEditOpen":
         if (!canEdit("homework")) break;
