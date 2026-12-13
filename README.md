@@ -13,10 +13,10 @@
 
 | 端 | 文件 | 说明 |
 | --- | --- | --- |
-| Windows | `ClassApp-Windows-v1.21.2.zip` | 解压双击 `ClassApp.exe`，单文件免安装；数据在 exe 同级 `data\`，替换同级 `index.html` 即可热更新 |
-| Android | `ClassApp-Android-v1.21.2-debug.apk` | 需允许「安装未知来源应用」；含原生导出（写入系统「下载」）与沉浸式全屏 |
+| Windows | `ClassApp-Windows-v1.23.1.zip` | 解压双击 `ClassApp.exe`，单文件免安装；数据在 exe 同级 `data\`，替换同级 `index.html` 即可热更新 |
+| Android | `ClassApp-Android-v1.23.1-debug.apk` | 需允许「安装未知来源应用」；含原生导出（写入系统「下载」）与沉浸式全屏 |
 
-均在 [Releases](https://github.com/g3-4/g3-4/releases/tag/v1.21.2) 下载。同步方式与网页版相同、直连 Supabase 无需中转（Windows 的 origin 是 `http://127.0.0.1:<端口>`，Android 是 `https://localhost`，实测 CORS 均可用）。Android 目前为 **debug 签名**（本机安全策略不允许生成 release keystore），可正常安装使用但不能上架应用商店。外壳工程与一键重建脚本在 `D:\client-build`（不在本仓库内），源码更新后执行 `build-all.ps1` 即可重出两端安装包。
+均在 [Releases](https://github.com/g3-4/g3-4/releases/tag/v1.23.1) 下载。同步方式与网页版相同、直连 Supabase 无需中转（Windows 的 origin 是 `http://127.0.0.1:<端口>`，Android 是 `https://localhost`，实测 CORS 均可用）。Android 目前为 **debug 签名**（本机安全策略不允许生成 release keystore），可正常安装使用但不能上架应用商店。外壳工程与一键重建脚本在 `D:\client-build`（不在本仓库内），源码更新后执行 `build-all.ps1` 即可重出两端安装包。
 
 ---
 
@@ -31,6 +31,7 @@
 | 界面重构 | 首页更名仪表盘，加入北京时间与运行时长、高考倒计时、每日提醒卡与今日课表；页脚入口收进设置；总览新增显示模式（投屏双栏、可调字号与循环滚动）；班级日志改左侧月历回看。 |
 | 档案与看板 | 班级名单改为档案维护，加教师档案、幸运星抽人、档案弹窗编辑；工具箱新增反馈提交（原 Issue 看板）；维护面板展示更新日志与仓库入口，双击查看 Token 用量账单。 |
 | 点名与课表 | 应到 / 实到可点击核对，请假由应到减实到自动得出；顶部新增「课表」页按周展示并实时套用对调 / 改课；课堂时钟支持全屏与红灯「偷懒模式」。 |
+| 客户端 | Windows 便携版（pywebview + WebView2，单文件 exe）与 Android 版（Capacitor，debug 签名 APK）随网页同步更新；两端内嵌网页与仓库 `index.html` 完全一致，exe 内置自检可一键验证 8 个路由与日志统计。 |
 | 云端可靠性 | v1.22 起同步改为按 id 合并、删除走墓碑、加异常保护与回滚快照、加自动同步总开关，并修掉「作业在截止日看不到」「云端状态误报异常」「自动登录只维持一次」等问题（细节见更新日志）。 |
 
 ---
