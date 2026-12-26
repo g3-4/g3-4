@@ -4097,6 +4097,18 @@ body[data-skin] .sync-log-row .names i.x{
   }
   var CHANGELOG = [
     {
+      date: "2026-12-26",
+      ver: "v1.23.2",
+      title: "大屏作业上传权限打通 + 大屏可改生日祝福",
+      items: [
+        "班级大屏手动云同步修复：以前「作业与提醒」分类即使给了作业修改权限，上传时仍然灰色不可勾选。现在该分类与「作业管理」权限同开同闭——大屏开了作业权限就能勾选上传作业、提醒与调课记录；没开就保持原来的只传请假、留言、反馈。",
+        "服务端配合放行：`save_state` 与 `push_ops` 新增 `screen` 角色，班级大屏可写入 homeworks / reminders / swaps 三个集合（与客户端作业权限对应）；访客权限不受影响，其余集合仍被丢弃。结构版本升到 1.25，需在 Supabase 重新整段运行一次 `supabase-schema.sql`（或本机 `apply-schema.bat`）。",
+        "班级大屏可以修改学生生日祝福：未开放「学生档案」权限时，设置页学生列表仍显示 ✎，弹窗里姓名与生日锁定、只能改祝福语；不能添加、删除学生，也不能解锁全班档案——解锁全班档案仍需要「学生档案」权限。",
+        "同步弹窗提示语按身份细化：大屏未开作业权限时说明如何开放，开了则提示可上传的分类范围。",
+        "本次仅调整权限判定与同步放行，不涉及界面重构；数据结构与合并规则兼容旧版。",
+      ],
+    },
+    {
       date: "2026-12-13",
       ver: "v1.23.1",
       title: "网页图标换成班级新 logo（仅浏览器标签图标）",
@@ -6911,7 +6923,7 @@ body[data-skin] .sync-log-row .names i.x{
    不一致才提示「服务端需要重新部署」，避免改完却以为没生效。
    注意：网络不通（DNS 污染、加速器、离线）不能当成「服务端落后」，
    所以用 schemaState 区分四种情况，只有拿到明确答复才判定落后。 */
-  var SCHEMA_WANT = "1.24";
+  var SCHEMA_WANT = "1.25";
   var schemaServer = ""; /* 服务端上报的结构版本 */
   var schemaState = "idle"; /* idle | ok | stale | missing | neterr */
   var schemaChecked = false;
@@ -7163,6 +7175,9 @@ body[data-skin] .sync-log-row .names i.x{
   function syncCatAllowed(cat) {
     if (currentRole === "admin") return true;
     if (syncDir === "down") return true;
+    /* 班级大屏（v1.23.2）：作业上传与作业修改权限同开同闭——
+       开了「作业管理」权限才能勾选上传「作业与提醒」分类 */
+    if (isScreen() && cat.key === "study") return canEdit("homework");
     return ["leave", "journal", "issues"].indexOf(cat.key) >= 0;
   }
   function syncDirText() {
@@ -7253,7 +7268,13 @@ body[data-skin] .sync-log-row .names i.x{
     $("syncGo").disabled = (syncDir === "down" && empty) || syncBusy;
     var notes = [];
     if (currentRole !== "admin" && syncDir === "up") {
-      notes.push("访客上传仅支持请假、班级日志留言和反馈；其他分类请使用云端 → 本地。");
+      if (isScreen() && canEdit("homework")) {
+        notes.push("班级大屏可上传请假、留言、反馈和作业与提醒（与作业修改权限同开同闭）；其余分类请使用云端 → 本地。");
+      } else if (isScreen()) {
+        notes.push("班级大屏上传仅支持请假、班级日志留言和反馈；开放「作业管理」权限后才能上传作业与提醒。");
+      } else {
+        notes.push("访客上传仅支持请假、班级日志留言和反馈；其他分类请使用云端 → 本地。");
+      }
     }
     if (syncDir === "down" && empty) notes.push("云端暂无数据，请先选择“本地 → 云端”初始化。");
     if (syncDir === "up" && empty) notes.push("云端暂无数据，本次会把勾选分类初始化到云端。");
@@ -7555,6 +7576,10 @@ body[data-skin] .sync-log-row .names i.x{
     if (canEdit(key)) return true;
     toast(msg || roleLabel() + "模式：没有修改权限", "🔒");
     return false;
+  }
+  /* 班级大屏：未开放「学生档案」权限时只能修改生日祝福（v1.23.2） */
+  function screenWishOnly() {
+    return isScreen() && !canEdit("students");
   }
   function applyRoleUI() {
     var fr = $("footRole");
@@ -12182,6 +12207,8 @@ body[data-skin] .sync-log-row .names i.x{
     var admin = isAdmin();
     var canSet = canEdit("settings");
     var canStudents = canEdit("students");
+    /* 班级大屏（v1.23.2）：未开放学生档案权限时仍可修改生日祝福 */
+    var canWish = canStudents || screenWishOnly();
     var dis = canSet ? "" : " disabled";
     var students = studentSorted();
     var lockedAll = !!store.settings.studentsLocked;
@@ -12209,14 +12236,14 @@ body[data-skin] .sync-log-row .names i.x{
               esc(birthdayText(b.md)) +
               (b.md ? " · " + (days === 0 ? "今天生日" : days + " 天后") : "") +
               "</div></div>" +
-              (canStudents
+              (canWish
                 ? '<div class="stu-actions">' +
                   '<button class="stu-edit" data-act="editStudent" data-id="' +
                   esc(b.id) +
                   '" title="' +
-                  (lockedAll ? "修改生日祝福" : "修改") +
+                  (lockedAll ? "修改生日祝福" : canStudents ? "修改" : "修改生日祝福") +
                   '">✎</button>' +
-                  (lockedAll
+                  (lockedAll || !canStudents
                     ? ""
                     : '<button class="stu-del" data-act="delBday" data-id="' +
                       esc(b.id) +
@@ -12234,14 +12261,20 @@ body[data-skin] .sync-log-row .names i.x{
         ? '<div class="perm-note">👀 ' +
           esc(roleLabel()) +
           "模式：设置只读，但可以在学生档案里添加、修改和删除学生。</div>"
-        : '<div class="perm-note">👀 ' +
-          esc(roleLabel()) +
-          "模式：设置只读。管理员可在「身份与权限」里开放设置权限。</div>";
+        : screenWishOnly()
+          ? '<div class="perm-note">🖥️ ' +
+            esc(roleLabel()) +
+            "模式：设置只读，但可以修改学生生日祝福（点 ✎）。</div>"
+          : '<div class="perm-note">👀 ' +
+            esc(roleLabel()) +
+            "模式：设置只读。管理员可在「身份与权限」里开放设置权限。</div>";
     var bdAdd =
       canStudents && !lockedAll
         ? '<div class="btn-row" style="margin:10px 0 0"><button class="btn tiny" data-act="addStudent">＋ 添加学生</button>' +
           '<span class="tool-tip">双击标题图标可全班锁定 / 解锁</span></div>'
-        : "";
+        : screenWishOnly()
+          ? '<p class="echo-tip" style="margin:10px 0 0">🖥️ 班级大屏可点每行 ✎ 修改生日祝福；解锁全班档案需「学生档案」权限。</p>'
+          : "";
     var teachers = teacherSorted();
     var tcAdd = canSet
       ? '<div class="btn-row" style="margin:10px 0 0"><button class="btn tiny" data-act="addTeacher">＋ 添加教师</button>' +
@@ -12463,7 +12496,9 @@ body[data-skin] .sync-log-row .names i.x{
         ? "班级信息、档案与权限"
         : canStudents
           ? roleLabel() + " · 可修改学生档案"
-          : roleLabel() + " · 设置只读") +
+          : screenWishOnly()
+            ? roleLabel() + " · 可修改生日祝福"
+            : roleLabel() + " · 设置只读") +
       "</p></div></div>" +
       note +
       '<div class="settings-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:16px">' +
@@ -13756,8 +13791,9 @@ body[data-skin] .sync-log-row .names i.x{
   function studentFormHtml() {
     var e = studentEditId ? studentById(studentEditId) : null;
     var locked = !!store.settings.studentsLocked;
+    var wishOnly = locked || screenWishOnly(); /* 班级大屏未开学生档案权限时只能改祝福语 */
     var dateVal = e && e.md ? (e.year && e.year > 1900 ? e.year : 2000) + "-" + e.md : "";
-    if (locked) {
+    if (wishOnly) {
       if (!e) return '<p class="echo-tip">🔒 学生档案已全班锁定，无法添加学生。</p>';
       return (
         '<div class="stu-form-grid">' +
@@ -13771,7 +13807,7 @@ body[data-skin] .sync-log-row .names i.x{
         '<input type="text" id="bdWish" maxlength="60" placeholder="专属祝福语（选填）" style="margin-top:10px" value="' +
         esc(e.wish || "") +
         '">' +
-        '<p class="echo-tip" style="margin-top:8px">🔒 全班档案已锁定，只能修改生日祝福；双击学生档案标题图标可解除锁定。</p>' +
+        '<p class="echo-tip" style="margin-top:8px">🔒 只能修改生日祝福，姓名与生日不可编辑。</p>' +
         '<div class="btn-row">' +
         '<button class="btn tiny" data-act="saveStudent">保存生日祝福</button>' +
         '<button class="btn ghost tiny" data-act="cancelStudentEdit">取消</button>' +
@@ -13852,7 +13888,7 @@ body[data-skin] .sync-log-row .names i.x{
     );
   }
   function openArchive(mode, id) {
-    if (mode === "student" && !canEdit("students")) {
+    if (mode === "student" && !canEdit("students") && !screenWishOnly()) {
       editGuard("students");
       return;
     }
@@ -13895,7 +13931,7 @@ body[data-skin] .sync-log-row .names i.x{
     teacherEditId = "";
   }
   function saveStudent() {
-    if (!canEdit("students")) {
+    if (!canEdit("students") && !screenWishOnly()) {
       editGuard("students");
       return;
     }
@@ -13904,7 +13940,8 @@ body[data-skin] .sync-log-row .names i.x{
       w = $("bdWish");
     var editing = studentEditId ? studentById(studentEditId) : null;
     var wish = w ? String(w.value || "").trim() : "";
-    if (editing && store.settings.studentsLocked) {
+    /* 班级大屏（v1.23.2）：无论是否全班锁定，都只更新生日祝福 */
+    if (editing && (store.settings.studentsLocked || screenWishOnly())) {
       editing.wish = wish;
       studentEditId = "";
       closeArchive();
@@ -13963,7 +14000,7 @@ body[data-skin] .sync-log-row .names i.x{
     renderPage();
   }
   function editStudent(id) {
-    if (!canEdit("students")) {
+    if (!canEdit("students") && !screenWishOnly()) {
       editGuard("students");
       return;
     }
@@ -13975,6 +14012,7 @@ body[data-skin] .sync-log-row .names i.x{
       editGuard("students");
       return;
     }
+    /* 班级大屏即使可改生日祝福，也不能解锁全班档案（v1.23.2） */
     store.settings.studentsLocked = !store.settings.studentsLocked;
     commit();
     renderPage();

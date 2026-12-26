@@ -274,7 +274,7 @@ security definer
 set search_path = public, extensions, pg_temp
 as $$
 declare
-  safe_role text := case when role = 'admin' then 'admin' else 'guest' end;
+  safe_role text := case when role = 'admin' then 'admin' else case when role = 'screen' then 'screen' else 'guest' end end;
   cur jsonb;
   new_rev bigint;
   op jsonb;
@@ -284,6 +284,8 @@ declare
   stamp bigint;
   tomb jsonb;
   max_seq bigint;
+  -- 班级大屏（v1.23.2）：作业与提醒集合可上传，与客户端「作业管理」权限同开同闭
+  screen_colls text[] := array['homeworks','reminders','swaps'];
 begin
   if ops is null or jsonb_typeof(ops) <> 'array' then
     raise exception 'ops must be a json array';
@@ -313,8 +315,10 @@ begin
     rid  := coalesce(op ->> 'rec_id', '');
     stamp := coalesce((op ->> 'at')::bigint, 0);
 
-    -- 访客身份只能改请假 / 留言 / 反馈，其余集合的操作直接丢弃
-    if safe_role <> 'admin' and coll <> '' and coll not in ('leaves','messages','issues') then
+    -- 访客身份只能改请假 / 留言 / 反馈；班级大屏额外可改作业与提醒（v1.23.2）
+    -- 其余集合的操作直接丢弃
+    if safe_role <> 'admin' and coll <> '' and coll not in ('leaves','messages','issues')
+       and (safe_role <> 'screen' or coll <> any(screen_colls)) then
       coll := '';
     end if;
 
@@ -424,6 +428,8 @@ grant execute on function public.pull_ops(bigint, int) to anon, authenticated;
 
 -- 6) 保存数据（服务端按 id 合并，不再整份覆盖）
 --    role = admin：以云端为底、叠加本次上传，再对每个集合按 id 合并（并集 + 墓碑优先）
+--    role = screen：在 guest 基础上额外允许改 homeworks / reminders / swaps（与客户端
+--                  「作业管理」权限同开同闭，客户端只在大屏开了作业权限时才上传）
 --    role = guest：只允许改 leaves / messages / issues，其余字段原样保留
 --    合并规则见 merge_records_jsonb()：任何一端独有的记录都会保留，
 --    删除通过 deletedAt / deleted 墓碑传播，所以多设备同时改数据不会再互相抹掉。
@@ -442,12 +448,15 @@ declare
   cur jsonb;
   merged jsonb;
   new_rev bigint;
-  safe_role text := case when role = 'admin' then 'admin' else 'guest' end;
+  safe_role text := case when role = 'admin' then 'admin'
+                    else case when role = 'screen' then 'screen' else 'guest' end end;
   leaves_val jsonb;
   messages_val jsonb;
   issues_val jsonb;
   k text;
   list_keys text[] := array['homeworks','reminders','swaps','links','quotes','birthdays','teachers','rosterGroups'];
+  -- 班级大屏（v1.23.2）：作业与提醒集合可上传，与客户端「作业管理」权限同开同闭
+  screen_colls text[] := array['homeworks','reminders','swaps'];
 begin
   if data is null or jsonb_typeof(data) <> 'object' then
     raise exception 'data must be a json object';
@@ -564,6 +573,19 @@ begin
       || jsonb_build_object('leaves', leaves_val)
       || jsonb_build_object('messages', messages_val)
       || jsonb_build_object('issues', issues_val);
+    -- 班级大屏（v1.23.2）：额外合并作业与提醒集合，与客户端「作业管理」权限同开同闭
+    if safe_role = 'screen' then
+      foreach k in array screen_colls loop
+        if jsonb_typeof(data -> k) = 'array' then
+          merged := jsonb_set(
+            merged,
+            array[k],
+            public.merge_records_jsonb(coalesce(cur -> k, '[]'::jsonb), data -> k),
+            true
+          );
+        end if;
+      end loop;
+    end if;
     -- 访客删除的请假 / 留言同样用墓碑传播
     merged := jsonb_set(
       merged,
@@ -777,7 +799,7 @@ create or replace function public.schema_version()
 returns text
 language sql
 immutable
-as $$ select '1.24'::text $$;
+as $$ select '1.25'::text $$;
 
 revoke all on function public.schema_version() from public;
 grant execute on function public.schema_version() to anon, authenticated;
